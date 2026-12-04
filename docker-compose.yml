@@ -1,0 +1,13 @@
+services:
+  portyfy:
+    build: .
+    image: portyfy:latest
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./music:/music
+      - ./data:/data

@@ -1,0 +1,77 @@
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from starlette.middleware.sessions import SessionMiddleware
+
+from .api.library import router as library_router
+from .auth.routes import build_oauth
+from .auth.routes import router as auth_router
+from .config import Settings, get_settings
+from .db import make_engine, make_session_factory
+from .library.scanner import LibraryScanner
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("portyfy")
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    settings.covers_dir.mkdir(parents=True, exist_ok=True)
+    settings.music_dir.mkdir(parents=True, exist_ok=True)
+
+    engine = make_engine(settings.database_url)
+    session_factory = make_session_factory(engine)
+    scanner = LibraryScanner(session_factory, settings.music_dir, settings.covers_dir)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        log.info("Portyfy avviato (auth=%s, musica=%s)", settings.auth_mode, settings.music_dir)
+        if settings.scan_on_startup:
+            scanner.start_background()
+        yield
+        engine.dispose()
+
+    app = FastAPI(title="Portyfy", version="0.1.0", lifespan=lifespan)
+    app.state.settings = settings
+    app.state.session_factory = session_factory
+    app.state.scanner = scanner
+    app.state.oauth = build_oauth(settings)
+
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=settings.resolved_secret_key(),
+        session_cookie="portyfy_session",
+        max_age=settings.session_max_age,
+        same_site="lax",
+        https_only=settings.cookie_secure,
+    )
+
+    app.include_router(auth_router)
+    app.include_router(library_router)
+
+    @app.get("/api/health", tags=["system"])
+    def health():
+        return {"status": "ok"}
+
+    if settings.frontend_dist and settings.frontend_dist.is_dir():
+        _mount_frontend(app, settings.frontend_dist.resolve())
+
+    return app
+
+
+def _mount_frontend(app: FastAPI, dist: Path) -> None:
+    """Serve la SPA compilata; le rotte sconosciute ricadono su index.html."""
+    index = dist / "index.html"
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def spa(full_path: str):
+        if full_path.startswith("api/"):
+            raise HTTPException(404)
+        candidate = (dist / full_path).resolve()
+        if full_path and candidate.is_relative_to(dist) and candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})

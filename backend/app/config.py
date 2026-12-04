@@ -1,0 +1,83 @@
+import secrets
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class MockUser(BaseModel):
+    username: str
+    display_name: str
+    groups: list[str] = Field(default_factory=list)
+
+
+DEFAULT_MOCK_USERS = [
+    MockUser(username="alice", display_name="Alice", groups=["portyfy_admins", "portyfy_users"]),
+    MockUser(username="bob", display_name="Bob", groups=["portyfy_users"]),
+    MockUser(username="carla", display_name="Carla", groups=["portyfy_users"]),
+]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="PORTYFY_", env_file=".env", extra="ignore")
+
+    # "mock" = autenticazione simulata (sviluppo locale), "kanidm" = OIDC reale
+    auth_mode: Literal["mock", "kanidm"] = "mock"
+
+    music_dir: Path = Path("./music")
+    data_dir: Path = Path("./data")
+    frontend_dist: Path | None = None
+
+    secret_key: str | None = None
+    cookie_secure: bool = False
+    session_max_age: int = 60 * 60 * 24 * 30
+
+    # URL pubblico dell'app (usato per il redirect OIDC)
+    public_url: str = "http://localhost:8000"
+
+    # Kanidm
+    kanidm_url: str = ""
+    kanidm_client_id: str = "portyfy"
+    kanidm_client_secret: str = ""
+    kanidm_scopes: str = "openid profile email groups"
+
+    # Gruppi Kanidm -> ruoli
+    user_group: str = "portyfy_users"
+    admin_group: str = "portyfy_admins"
+
+    mock_users: list[MockUser] = Field(default_factory=lambda: list(DEFAULT_MOCK_USERS))
+
+    scan_on_startup: bool = True
+
+    @property
+    def database_url(self) -> str:
+        return f"sqlite:///{self.data_dir / 'portyfy.db'}"
+
+    @property
+    def covers_dir(self) -> Path:
+        return self.data_dir / "covers"
+
+    @property
+    def kanidm_metadata_url(self) -> str:
+        base = self.kanidm_url.rstrip("/")
+        return f"{base}/oauth2/openid/{self.kanidm_client_id}/.well-known/openid-configuration"
+
+    def resolved_secret_key(self) -> str:
+        """Chiave per firmare i cookie: da env oppure generata e salvata in data_dir."""
+        if self.secret_key:
+            return self.secret_key
+        path = self.data_dir / "secret_key"
+        if path.exists():
+            return path.read_text().strip()
+        key = secrets.token_urlsafe(48)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(key)
+        path.chmod(0o600)
+        return key
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

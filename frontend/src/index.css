@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #121212;
+  --color-surface: #181818;
+  --color-elevated: #242424;
+  --color-muted: #a7a7a7;
+  --color-accent: #1ed760;
+  --color-accent-strong: #3be477;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-black text-white antialiased;
+  font-family: var(--font-sans);
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.2);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+}
+
+/* Barra di avanzamento / volume */
+input[type="range"].slider {
+  @apply h-1 w-full cursor-pointer appearance-none rounded-full;
+  background: linear-gradient(
+    to right,
+    var(--fill-color, white) var(--fill, 0%),
+    rgb(255 255 255 / 0.3) var(--fill, 0%)
+  );
+}
+input[type="range"].slider:hover {
+  --fill-color: var(--color-accent);
+}
+input[type="range"].slider::-webkit-slider-thumb {
+  @apply h-3 w-3 appearance-none rounded-full bg-white opacity-0;
+}
+input[type="range"].slider:hover::-webkit-slider-thumb {
+  @apply opacity-100;
+}
+input[type="range"].slider::-moz-range-thumb {
+  @apply h-3 w-3 rounded-full border-0 bg-white;
+}

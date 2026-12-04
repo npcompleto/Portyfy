@@ -1,0 +1,57 @@
+import { useQuery } from "@tanstack/react-query";
+import { Route, Routes } from "react-router-dom";
+import PlayerBar from "./components/PlayerBar";
+import QueuePanel from "./components/QueuePanel";
+import Sidebar from "./components/Sidebar";
+import TopBar from "./components/TopBar";
+import { ApiError, api } from "./lib/api";
+import { usePlayer } from "./lib/player";
+import AlbumPage from "./pages/AlbumPage";
+import AlbumsPage from "./pages/AlbumsPage";
+import ArtistPage from "./pages/ArtistPage";
+import ArtistsPage from "./pages/ArtistsPage";
+import HomePage from "./pages/HomePage";
+import LoginPage from "./pages/LoginPage";
+import NotFound from "./pages/NotFound";
+import SearchPage from "./pages/SearchPage";
+import TracksPage from "./pages/TracksPage";
+
+export default function App() {
+  const me = useQuery({ queryKey: ["me"], queryFn: api.me, retry: false });
+  const showQueue = usePlayer((s) => s.showQueue);
+
+  if (me.isPending) {
+    return <div className="grid h-full place-items-center text-muted">Caricamento…</div>;
+  }
+  if (me.error) {
+    if (me.error instanceof ApiError && me.error.status === 401) return <LoginPage />;
+    return (
+      <div className="grid h-full place-items-center text-muted">
+        Impossibile contattare il server: {me.error.message}
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid h-full grid-rows-[1fr_auto] gap-2 bg-black p-2">
+      <div className="flex min-h-0 gap-2">
+        <Sidebar user={me.data} />
+        <main className="relative min-w-0 flex-1 overflow-y-auto rounded-lg bg-bg">
+          <TopBar user={me.data} />
+          <Routes>
+            <Route path="/" element={<HomePage user={me.data} />} />
+            <Route path="/search" element={<SearchPage />} />
+            <Route path="/tracks" element={<TracksPage />} />
+            <Route path="/albums" element={<AlbumsPage />} />
+            <Route path="/albums/:id" element={<AlbumPage />} />
+            <Route path="/artists" element={<ArtistsPage />} />
+            <Route path="/artists/:id" element={<ArtistPage />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </main>
+        {showQueue && <QueuePanel />}
+      </div>
+      <PlayerBar />
+    </div>
+  );
+}

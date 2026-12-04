@@ -32,42 +32,45 @@ portyfy/
 
 ## Fase 0 — Fondamenta
 
-- [ ] Struttura monorepo `backend/` + `frontend/`, Docker Compose, `.env.example`
-- [ ] Configurazione centralizzata (pydantic-settings): `AUTH_MODE`, `MUSIC_DIR`, `DATA_DIR`, URL Kanidm
-- [ ] Schema DB iniziale: `users`, `artists`, `albums`, `tracks`, `playlists`, `lyrics`, `download_jobs`
-- [ ] **Astrazione auth** (`AuthProvider` con implementazioni `MockAuthProvider` e `KanidmAuthProvider`)
-- [ ] **Auth simulata locale**: pagina di login fittizia con scelta utente (es. `alice` admin, `bob` utente) che crea una sessione identica a quella reale (stessi claim: `sub`, `preferred_username`, `email`, `groups`)
-- [ ] Lint/format (ruff, eslint, prettier), test (pytest, vitest), CI su GitHub Actions
+- [x] Struttura monorepo `backend/` + `frontend/`, Docker Compose, `.env.example`
+- [x] Configurazione centralizzata (pydantic-settings): `AUTH_MODE`, `MUSIC_DIR`, `DATA_DIR`, URL Kanidm
+- [x] Schema DB iniziale: `users`, `artists`, `albums`, `tracks` (playlist, testi e download arrivano con le rispettive fasi)
+- [x] **Astrazione auth** (`AuthProvider` con implementazioni `MockAuthProvider` e `KanidmAuthProvider`)
+- [x] **Auth simulata locale**: pagina di login fittizia con scelta utente (es. `alice` admin, `bob` utente) che crea una sessione identica a quella reale (stessi claim: `sub`, `preferred_username`, `email`, `groups`)
+- [x] Lint/format (ruff, eslint, prettier), test (pytest, vitest), CI su GitHub Actions
 
 **Risultato:** `docker compose up` → login simulato → pagina vuota protetta.
 
 ## Fase 1 — MVP: libreria e player
 
-- [ ] Scansione della cartella musica (mp3, flac, m4a, ogg, opus) ed estrazione metadati con mutagen
-- [ ] Estrazione copertine (incorporate o `cover.jpg`/`folder.jpg`) con generazione thumbnail
-- [ ] Rescan incrementale (mtime) + watcher opzionale (watchdog) per nuovi file
-- [ ] **Streaming audio con HTTP Range** (seek immediato, nessun caricamento completo)
-- [ ] UI stile Spotify: sidebar, home, viste Brani / Album / Artisti, pagina album e artista
-- [ ] **Player bar** persistente: play/pausa, avanti/indietro, seek, volume, shuffle, repeat
-- [ ] **Coda di riproduzione** (aggiungi in coda, riproduci dopo, riordino drag&drop)
-- [ ] Ricerca full-text (SQLite FTS5) su titolo, artista, album
-- [ ] Media Session API (controlli da tastiera multimediale e lock screen)
+- [x] Scansione della cartella musica (mp3, flac, m4a, ogg, opus) ed estrazione metadati con mutagen
+- [x] Estrazione copertine (incorporate o `cover.jpg`/`folder.jpg`) con generazione thumbnail
+- [x] Rescan incrementale (mtime/dimensione), avviabile dagli admin
+- [ ] Watcher opzionale (watchdog) per rilevare subito i nuovi file
+- [x] **Streaming audio con HTTP Range** (seek immediato, nessun caricamento completo)
+- [x] UI stile Spotify: sidebar, home, viste Brani / Album / Artisti, pagina album e artista
+- [x] **Player bar** persistente: play/pausa, avanti/indietro, seek, volume, shuffle, repeat
+- [x] **Coda di riproduzione** (aggiungi in coda, riproduci dopo, riordino drag&drop)
+- [x] Ricerca su titolo, artista, album (tutte le parole, LIKE)
+- [ ] Ricerca full-text SQLite FTS5 (tolleranza accenti/ranking) se la libreria cresce
+- [x] Media Session API (controlli da tastiera multimediale e lock screen)
 
 **Risultato:** si ascolta la propria libreria dal browser.
 
 ## Fase 2 — Autenticazione Kanidm
 
-- [ ] Client OAuth2/OIDC (Authlib) con **Authorization Code + PKCE (S256)** verso Kanidm
-- [ ] Discovery: `https://<kanidm>/oauth2/openid/<client_id>/.well-known/openid-configuration`
-- [ ] Verifica ID token (Kanidm firma in **ES256** di default), validazione `iss`/`aud`/`nonce`
-- [ ] Sessione server-side con cookie `HttpOnly`, `Secure`, `SameSite=Lax`; refresh token
-- [ ] Provisioning automatico utente al primo login (JIT) dai claim
-- [ ] **Mappatura gruppi Kanidm → ruoli**: es. `portyfy_users` (ascolto), `portyfy_admins` (download, rescan, gestione)
+- [x] Client OAuth2/OIDC (Authlib) con **Authorization Code + PKCE (S256)** verso Kanidm
+- [x] Discovery: `https://<kanidm>/oauth2/openid/<client_id>/.well-known/openid-configuration`
+- [x] Verifica ID token (Kanidm firma in **ES256** di default), validazione `iss`/`aud`/`nonce`
+- [x] Sessione con cookie firmato `HttpOnly`, `Secure`, `SameSite=Lax`
+- [ ] Refresh token / revoca alla scadenza
+- [x] Provisioning automatico utente al primo login (JIT) dai claim
+- [x] **Mappatura gruppi Kanidm → ruoli**: es. `portyfy_users` (ascolto), `portyfy_admins` (download, rescan, gestione)
 - [ ] Logout (locale + revoca token)
-- [ ] Guida di setup Kanidm, ad esempio:
+- [x] Guida di setup Kanidm, ad esempio:
   ```sh
   kanidm system oauth2 create portyfy "Portyfy" https://portyfy.example.lan
-  kanidm system oauth2 add-redirect-url portyfy https://portyfy.example.lan/auth/callback
+  kanidm system oauth2 add-redirect-url portyfy https://portyfy.example.lan/api/auth/callback
   kanidm group create portyfy_users
   kanidm system oauth2 update-scope-map portyfy portyfy_users openid profile email groups
   kanidm system oauth2 show-basic-secret portyfy
@@ -80,7 +83,7 @@ portyfy/
 
 - [ ] Endpoint per incollare un URL (video singolo o **playlist**) o cercare direttamente (`ytsearch:`)
 - [ ] Anteprima prima del download: titolo, durata, canale, thumbnail
-- [ ] Estrazione audio con yt-dlp + ffmpeg (`bestaudio`, post-processor `FFmpegExtractAudio`); formato configurabile: **opus** / m4a / mp3
+- [ ] Estrazione audio con yt-dlp + ffmpeg (`bestaudio`, post-processor `FFmpegExtractAudio`) in **MP3** (predefinito, configurabile)
 - [ ] **Coda di job in background** con stato persistito (`queued → downloading → converting → tagging → done/failed`)
 - [ ] **Avanzamento in tempo reale** nella UI tramite Server-Sent Events (progress hook di yt-dlp)
 - [ ] Pulizia metadati: parsing "Artista - Titolo", rimozione suffissi tipo "(Official Video)", modifica manuale prima del salvataggio
@@ -145,9 +148,9 @@ Grazie all'auth simulata si può sviluppare tutto in locale e collegare Kanidm p
 avanti senza toccare il resto dell'applicazione. Download e testi vengono anticipati
 perché sono le funzionalità chiave.
 
-## Decisioni aperte
+## Decisioni prese
 
-1. Stack: va bene Python/FastAPI + React, o preferisci altro (es. Node/TypeScript full-stack)?
-2. Formato audio predefinito per i download: opus (qualità/spazio migliore), m4a o mp3 (massima compatibilità)?
-3. Uso singolo utente o multiutente (famiglia/amici sul server Kanidm)?
-4. Kanidm è già configurato con HTTPS e un dominio raggiungibile dall'app?
+1. Stack: **Python/FastAPI + React** ✅
+2. Formato audio predefinito per i download: **MP3** (VBR alta qualità, `-q:a 0`) ✅
+3. **Multiutente** (famiglia): playlist, preferiti e cronologia separati per utente; un ruolo admin per download e gestione ✅
+4. Kanidm già disponibile in **HTTPS** → redirect URI: `https://<portyfy>/api/auth/callback` ✅

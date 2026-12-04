@@ -1,0 +1,64 @@
+import type {
+  Album,
+  AlbumDetail,
+  Artist,
+  ArtistDetail,
+  AuthConfig,
+  LibraryStatus,
+  Page,
+  SearchResult,
+  Track,
+  User,
+} from "./types";
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    credentials: "same-origin",
+    ...init,
+    headers: { "Content-Type": "application/json", ...init?.headers },
+  });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      const body = await res.json();
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      /* risposta non JSON */
+    }
+    throw new ApiError(res.status, detail);
+  }
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}
+
+const qs = (params: Record<string, string | number>) =>
+  new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString();
+
+export const api = {
+  authConfig: () => request<AuthConfig>("/api/auth/config"),
+  me: () => request<User>("/api/auth/me"),
+  mockLogin: (username: string) =>
+    request<User>("/api/auth/mock/login", { method: "POST", body: JSON.stringify({ username }) }),
+  logout: () => request<void>("/api/auth/logout", { method: "POST" }),
+
+  tracks: (p: { sort?: string; limit?: number; offset?: number } = {}) =>
+    request<Page<Track>>(`/api/tracks?${qs({ sort: "title", limit: 200, offset: 0, ...p })}`),
+  albums: (p: { sort?: string; limit?: number } = {}) =>
+    request<Page<Album>>(`/api/albums?${qs({ sort: "title", limit: 500, ...p })}`),
+  album: (id: number) => request<AlbumDetail>(`/api/albums/${id}`),
+  artists: () => request<Page<Artist>>("/api/artists?limit=1000"),
+  artist: (id: number) => request<ArtistDetail>(`/api/artists/${id}`),
+  search: (q: string) => request<SearchResult>(`/api/search?${qs({ q })}`),
+
+  libraryStatus: () => request<LibraryStatus>("/api/library/status"),
+  scan: () => request<{ started: boolean }>("/api/library/scan", { method: "POST" }),
+};
