@@ -45,14 +45,16 @@ export default function TrackList({ tracks, variant = "full" }: Props) {
               className={`group grid ${cols} items-center gap-4 rounded-md px-4 py-2 hover:bg-white/10`}
             >
               <div className="relative text-right text-muted tabular-nums">
-                <span className={`group-hover:invisible ${active ? "text-accent" : ""}`}>
+                <span
+                  className={`group-focus-within:invisible group-hover:invisible ${active ? "text-accent" : ""}`}
+                >
                   {active && isPlaying ? "♪" : variant === "album" ? (t.track_no ?? i + 1) : i + 1}
                 </span>
                 <button
                   type="button"
                   aria-label={`Riproduci ${t.title}`}
                   onClick={() => playTracks(tracks, i)}
-                  className="invisible absolute inset-0 grid place-items-center text-white group-hover:visible"
+                  className="absolute inset-0 grid place-items-center text-white opacity-0 group-hover:opacity-100 focus:opacity-100"
                 >
                   <Play className="h-4 w-4" fill="currentColor" />
                 </button>

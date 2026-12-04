@@ -4,7 +4,6 @@ import logging
 from pathlib import Path
 
 import mutagen
-from mutagen.id3 import ID3, USLT
 
 from .lrc import LyricLine, to_lrc
 
@@ -61,14 +60,3 @@ def read_embedded(audio: Path) -> str | None:
 
 def write_lrc_file(audio: Path, text: str) -> None:
     lrc_path(audio).write_text(text.strip() + "\n", encoding="utf-8")
-
-
-def embed_in_mp3(audio: Path, text: str) -> bool:
-    """Scrive il testo (LRC o semplice) nel tag USLT di un MP3."""
-    if audio.suffix.lower() != ".mp3":
-        return False
-    tags = ID3(audio)
-    tags.delall("USLT")
-    tags.add(USLT(encoding=3, lang="ita", desc="", text=text))
-    tags.save(audio, v2_version=3)
-    return True

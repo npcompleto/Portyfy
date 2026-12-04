@@ -90,7 +90,7 @@ portyfy/
 - [ ] Arricchimento opzionale tramite **MusicBrainz** (artista/album/anno corretti)
 - [x] Incorporamento copertina (thumbnail ritagliata quadrata) e tag; salvataggio in `MUSIC_DIR/Artista/Album/`
 - [x] Import automatico in libreria a fine download
-- [ ] Recupero automatico del testo a fine download (Fase 4)
+- [x] Recupero automatico del testo a fine download (Fase 4)
 - [x] De-duplicazione (stesso video ID già scaricato), retry, annullamento job
 - [x] Limiti: concorrenza massima, solo ruolo `portyfy_admins` (o permesso dedicato)
 - [x] Versione di yt-dlp visibile nella pagina; aggiornamento ricostruendo l'immagine Docker
@@ -100,17 +100,18 @@ portyfy/
 
 ## Fase 4 — Testi delle canzoni ⭐
 
-- [ ] Risoluzione del testo con priorità configurabile:
+- [x] Risoluzione del testo con priorità configurabile:
   1. file `.lrc` accanto all'audio (stesso nome)
   2. tag incorporati (ID3 `USLT`/`SYLT`, Vorbis `LYRICS`)
   3. **LRCLIB** (`/api/get` per artista+titolo+album+durata, fallback `/api/search`)
-- [ ] Supporto testi **sincronizzati (LRC)** e testi semplici
-- [ ] Vista testi stile Spotify: riga corrente evidenziata, auto-scroll, **click su una riga = seek**
-- [ ] Collegamento manuale: cerca su LRCLIB e scegli il risultato giusto, oppure incolla/modifica il testo
-- [ ] Editor di sincronizzazione semplice (tap per marcare il tempo di ogni riga)
-- [ ] Offset di sincronizzazione regolabile per brano (±ms)
-- [ ] Cache nel DB e opzione per **scrivere il testo nei tag** o in un `.lrc`
-- [ ] Job "recupera testi mancanti" per tutta la libreria
+- [x] Supporto testi **sincronizzati (LRC)** e testi semplici
+- [x] Vista testi stile Spotify: riga corrente evidenziata, auto-scroll, **click su una riga = seek**
+- [x] Collegamento manuale: cerca su LRCLIB e scegli il risultato giusto, oppure incolla/modifica il testo
+- [x] Editor di sincronizzazione semplice (tap per marcare il tempo di ogni riga)
+- [x] Offset di sincronizzazione regolabile per brano (±ms)
+- [x] Cache nel DB (anche dei "non trovato", ritentati dopo 7 giorni) e opzione per scrivere un file `.lrc` accanto al brano
+- [ ] Scrittura del testo nei tag del file (USLT/SYLT)
+- [x] Job "recupera testi mancanti" per tutta la libreria
 
 ## Fase 5 — Funzioni personali e playlist
 

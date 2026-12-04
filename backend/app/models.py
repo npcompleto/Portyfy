@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -93,3 +93,21 @@ class DownloadJob(Base):
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Lyrics(Base):
+    """Testo associato a un brano (o il ricordo che non è stato trovato)."""
+
+    __tablename__ = "lyrics"
+
+    track_id: Mapped[int] = mapped_column(
+        ForeignKey("tracks.id", ondelete="CASCADE"), primary_key=True
+    )
+    # manual | lrclib | none (cercato e non trovato) | local (solo offset per testi da file)
+    source: Mapped[str] = mapped_column(String)
+    text: Mapped[str] = mapped_column(String, default="")
+    instrumental: Mapped[bool] = mapped_column(Boolean, default=False)
+    lrclib_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # anticipo/ritardo applicato alla sincronizzazione, in millisecondi
+    offset_ms: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -8,6 +8,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from .api.downloads import router as downloads_router
 from .api.library import router as library_router
+from .api.lyrics import router as lyrics_router
 from .auth.routes import build_oauth
 from .auth.routes import router as auth_router
 from .config import Settings, get_settings
@@ -15,13 +16,17 @@ from .db import make_engine, make_session_factory
 from .downloader.backend import DownloaderBackend, YtDlpBackend
 from .downloader.manager import DownloadManager
 from .library.scanner import LibraryScanner
+from .lyrics.lrclib import LrcLibClient, LyricsProvider
+from .lyrics.service import LyricsService
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("portyfy")
 
 
 def create_app(
-    settings: Settings | None = None, downloader: DownloaderBackend | None = None
+    settings: Settings | None = None,
+    downloader: DownloaderBackend | None = None,
+    lyrics_provider: LyricsProvider | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     settings.data_dir.mkdir(parents=True, exist_ok=True)
@@ -31,8 +36,15 @@ def create_app(
     engine = make_engine(settings.database_url)
     session_factory = make_session_factory(engine)
     scanner = LibraryScanner(session_factory, settings.music_dir, settings.covers_dir)
+    lyrics = LyricsService(
+        session_factory, settings, lyrics_provider or LrcLibClient(settings.lrclib_url)
+    )
     downloads = DownloadManager(
-        session_factory, settings, scanner, downloader or YtDlpBackend(settings)
+        session_factory,
+        settings,
+        scanner,
+        downloader or YtDlpBackend(settings),
+        on_imported=lyrics.fetch_for_track if settings.lyrics_fetch_after_download else None,
     )
 
     @asynccontextmanager
@@ -50,6 +62,7 @@ def create_app(
     app.state.session_factory = session_factory
     app.state.scanner = scanner
     app.state.downloads = downloads
+    app.state.lyrics = lyrics
     app.state.oauth = build_oauth(settings)
 
     app.add_middleware(
@@ -64,6 +77,7 @@ def create_app(
     app.include_router(auth_router)
     app.include_router(library_router)
     app.include_router(downloads_router)
+    app.include_router(lyrics_router)
 
     @app.get("/api/health", tags=["system"])
     def health():

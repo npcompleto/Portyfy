@@ -3,8 +3,9 @@
 Web app musicale self-hosted in stile Spotify, pensata per la famiglia: ognuno accede con il
 proprio account **Kanidm**, la musica resta sul tuo server.
 
-Stato: **Fasi 0, 1 e 3** della [roadmap](ROADMAP.md): libreria, player, coda, ricerca,
-autenticazione simulata e Kanidm, download da YouTube in MP3. In arrivo: testi sincronizzati.
+Stato: **Fasi 0–4** della [roadmap](ROADMAP.md): libreria, player, coda, ricerca,
+autenticazione simulata e Kanidm, download da YouTube in MP3, testi sincronizzati.
+In arrivo: playlist e preferiti per utente.
 
 ## Avvio rapido (Docker)
 
@@ -60,6 +61,26 @@ YouTube cambia spesso: se i download smettono di funzionare aggiorna yt-dlp rico
 l'immagine (`docker compose build --pull && docker compose up -d`). Usa la funzione solo per
 contenuti che hai il diritto di scaricare.
 
+## Testi delle canzoni
+
+Il pulsante **Testo** (microfono) nella barra del player apre la vista testi del brano in
+ascolto. Il testo viene cercato in quest'ordine:
+
+1. testo scelto o modificato a mano in Portyfy;
+2. file `.lrc` accanto al brano (stesso nome, es. `01 Canzone.lrc`);
+3. testo incorporato nei tag del file (ID3 `USLT`/`SYLT`, Vorbis `LYRICS`, MP4 `©lyr`);
+4. [LRCLIB](https://lrclib.net), database pubblico e gratuito di testi sincronizzati.
+
+I testi sincronizzati scorrono durante l'ascolto: la riga corrente è evidenziata e **cliccando
+una riga** il brano salta a quel punto. Se il testo è in anticipo o in ritardo si regola con
+i pulsanti −/+ (salvato per brano). Dalla vista testi si può anche cercare un altro risultato
+su LRCLIB, modificare il testo o **sincronizzarlo a tocchi** (premendo Invio all'inizio di ogni
+riga durante l'ascolto).
+
+Il testo viene cercato automaticamente a fine download; gli amministratori possono recuperare
+in blocco i testi mancanti di tutta la libreria ("Recupera testi mancanti"). Con
+`PORTYFY_LYRICS_SAVE_FILES=true` i testi scelti vengono salvati anche come file `.lrc`.
+
 ## Autenticazione
 
 | `PORTYFY_AUTH_MODE` | Comportamento |
@@ -108,9 +129,10 @@ backend/app/
   auth/       login mock + Kanidm, provisioning utenti, dipendenze di autorizzazione
   library/    scansione incrementale della cartella musica, copertine
   downloader/ yt-dlp, pulizia metadati, tag ID3, coda dei download
+  lyrics/     formato LRC, testi da file/tag, client LRCLIB, cache e priorità
   api/        API REST: brani, album, artisti, ricerca, streaming (HTTP Range), download
 frontend/src/
   components/ player, coda, sidebar, liste brani, card
-  pages/      home, cerca, brani, album, artisti, scarica, login
+  pages/      home, cerca, brani, album, artisti, testi, scarica, login
   lib/        client API, store del player (zustand)
 ```

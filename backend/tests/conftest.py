@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from mutagen.id3 import APIC, ID3, TALB, TCON, TDRC, TIT2, TPE1, TPE2, TRCK
 
 from app.config import Settings
+from app.lyrics.lrclib import LrcLibRecord, LyricsServiceError
 from app.main import create_app
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg non installato")
@@ -66,6 +67,47 @@ def png_bytes() -> bytes:
     return buf.getvalue()
 
 
+class FakeLrcLib:
+    """LRCLIB simulato: niente rete nei test."""
+
+    def __init__(self, records: list[LrcLibRecord] | None = None):
+        self.records = records or []
+        self.calls = 0
+        self.down = False
+
+    def _check(self):
+        self.calls += 1
+        if self.down:
+            raise LyricsServiceError("LRCLIB non raggiungibile")
+
+    def get(self, artist, title, album, duration):
+        self._check()
+        for r in self.records:
+            if (
+                r.artist.casefold() == artist.casefold()
+                and r.track.casefold() == title.casefold()
+                and abs(r.duration - duration) <= 2
+            ):
+                return r
+        return None
+
+    def get_by_id(self, record_id):
+        self._check()
+        return next((r for r in self.records if r.id == record_id), None)
+
+    def search(self, query):
+        self._check()
+        words = query.casefold().split()
+        return [
+            r for r in self.records if all(w in f"{r.artist} {r.track}".casefold() for w in words)
+        ]
+
+
+@pytest.fixture
+def lrclib() -> FakeLrcLib:
+    return FakeLrcLib()
+
+
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     return Settings(
@@ -108,8 +150,8 @@ def library(settings: Settings) -> Path:
 
 
 @pytest.fixture
-def client(settings: Settings) -> TestClient:
-    with TestClient(create_app(settings)) as c:
+def client(settings: Settings, lrclib: FakeLrcLib) -> TestClient:
+    with TestClient(create_app(settings, lyrics_provider=lrclib)) as c:
         yield c
 
 

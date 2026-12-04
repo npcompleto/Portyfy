@@ -9,6 +9,7 @@ from mutagen.id3 import ID3
 
 from app.downloader.backend import DownloadCanceled, DownloadedAudio, DownloadError, VideoEntry
 from app.downloader.metadata import clean_title, guess_metadata, safe_filename
+from app.lyrics.lrclib import LrcLibRecord
 from app.main import create_app
 from app.models import DownloadJob, User
 
@@ -104,10 +105,10 @@ def yt():
 
 
 @pytest.fixture
-def dl_client(settings, yt):
+def dl_client(settings, yt, lrclib):
     if subprocess.run(["which", "ffmpeg"], capture_output=True).returncode:
         pytest.skip("ffmpeg non installato")
-    with TestClient(create_app(settings, downloader=yt)) as c:
+    with TestClient(create_app(settings, downloader=yt, lyrics_provider=lrclib)) as c:
         login(c, "alice")
         yield c
 
@@ -274,8 +275,8 @@ def test_same_title_does_not_overwrite(dl_client, settings):
     assert files == ["Marea (2).mp3", "Marea.mp3"]
 
 
-def test_interrupted_jobs_resume_on_startup(settings, yt):
-    app = create_app(settings, downloader=yt)
+def test_interrupted_jobs_resume_on_startup(settings, yt, lrclib):
+    app = create_app(settings, downloader=yt, lyrics_provider=lrclib)
     with app.state.session_factory() as db:
         user = User(sub="mock:alice", username="alice", display_name="Alice", is_admin=True)
         db.add(user)
@@ -307,3 +308,25 @@ def test_sse_snapshot(dl_client):
         assert recent_jobs(db, app.state.downloads) == []
     info = dl_client.get("/api/downloads/info").json()
     assert info["ytdlp_version"] == "fake-1.0"
+
+
+def test_lyrics_fetched_after_download(dl_client, lrclib):
+    lrclib.records = [
+        LrcLibRecord(
+            id=5,
+            track="Marea",
+            artist="Aurora Nord",
+            album="",
+            duration=1.0,
+            instrumental=False,
+            plain="Onde",
+            synced="[00:00.20]Onde",
+        )
+    ]
+    entry = dl_client.post("/api/downloads/lookup", json={"query": "marea"}).json()["entries"][0]
+    dl_client.post("/api/downloads", json={"items": [item_from(entry)]})
+    [job] = wait_jobs(dl_client)
+    calls = lrclib.calls
+    data = dl_client.get(f"/api/tracks/{job['track_id']}/lyrics").json()
+    assert data["source"] == "lrclib" and data["lines"][0]["text"] == "Onde"
+    assert lrclib.calls == calls  # già recuperato durante il download

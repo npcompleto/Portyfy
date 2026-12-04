@@ -8,6 +8,9 @@ import type {
   DownloadJob,
   LibraryStatus,
   LookupEntry,
+  Lyrics,
+  LyricsBulkStatus,
+  LyricsCandidate,
   Page,
   SearchResult,
   Track,
@@ -83,6 +86,30 @@ export const api = {
   retryDownload: (id: number) => request<void>(`/api/downloads/${id}/retry`, { method: "POST" }),
   removeDownload: (id: number) => request<void>(`/api/downloads/${id}`, { method: "DELETE" }),
   clearDownloads: () => request<void>("/api/downloads/clear", { method: "POST" }),
+
+  lyrics: (trackId: number) => request<Lyrics>(`/api/tracks/${trackId}/lyrics`),
+  searchLyrics: (trackId: number, q: string) =>
+    request<LyricsCandidate[]>(`/api/tracks/${trackId}/lyrics/search?${qs({ q })}`),
+  setLyrics: (trackId: number, text: string) =>
+    request<Lyrics>(`/api/tracks/${trackId}/lyrics`, {
+      method: "PUT",
+      body: JSON.stringify({ text }),
+    }),
+  linkLyrics: (trackId: number, lrclibId: number) =>
+    request<Lyrics>(`/api/tracks/${trackId}/lyrics/link`, {
+      method: "POST",
+      body: JSON.stringify({ lrclib_id: lrclibId }),
+    }),
+  setLyricsOffset: (trackId: number, offsetMs: number) =>
+    request<void>(`/api/tracks/${trackId}/lyrics/offset`, {
+      method: "PUT",
+      body: JSON.stringify({ offset_ms: offsetMs }),
+    }),
+  resetLyrics: (trackId: number) =>
+    request<Lyrics>(`/api/tracks/${trackId}/lyrics`, { method: "DELETE" }),
+  lyricsStatus: () => request<LyricsBulkStatus>("/api/lyrics/status"),
+  fetchMissingLyrics: () =>
+    request<{ started: boolean }>("/api/lyrics/fetch-missing", { method: "POST" }),
 
   scan: () => request<{ started: boolean }>("/api/library/scan", { method: "POST" }),
 };

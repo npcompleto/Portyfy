@@ -8,6 +8,8 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.main import create_app
 
+from .conftest import FakeLrcLib
+
 
 class FakeKanidm:
     def __init__(self, userinfo):
@@ -34,7 +36,7 @@ def make_client(tmp_path, claims):
         scan_on_startup=False,
         public_url="https://portyfy.example.com",
     )
-    app = create_app(s)
+    app = create_app(s, lyrics_provider=FakeLrcLib())
     s.auth_mode = "kanidm"
     fake = FakeKanidm(claims)
     app.state.oauth = SimpleNamespace(kanidm=fake)

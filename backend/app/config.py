@@ -51,6 +51,13 @@ class Settings(BaseSettings):
 
     scan_on_startup: bool = True
 
+    # Testi
+    lrclib_url: str = "https://lrclib.net"
+    # scrive anche un file .lrc accanto al brano quando un testo viene scelto/modificato
+    lyrics_save_files: bool = False
+    # cerca il testo su LRCLIB a fine download
+    lyrics_fetch_after_download: bool = True
+
     # Download (yt-dlp)
     download_concurrency: int = 2
     # qualità VBR di LAME: 0 = migliore (~245 kbps), 9 = peggiore

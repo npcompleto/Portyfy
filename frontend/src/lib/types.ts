@@ -132,3 +132,44 @@ export interface DownloadItem extends MetadataSuggestion {
   source_title: string;
   thumbnail: string | null;
 }
+
+export interface LyricLine {
+  time: number;
+  text: string;
+}
+
+export type LyricsSource = "manual" | "lrclib" | "lrc_file" | "embedded";
+
+export interface Lyrics {
+  track_id: number;
+  found: boolean;
+  source: LyricsSource | null;
+  synced: boolean;
+  instrumental: boolean;
+  lines: LyricLine[];
+  plain: string;
+  raw: string;
+  offset_ms: number;
+  lrclib_id: number | null;
+  error: string | null;
+}
+
+export interface LyricsCandidate {
+  id: number;
+  track: string;
+  artist: string;
+  album: string;
+  duration: number;
+  instrumental: boolean;
+  synced: boolean;
+  preview: string;
+}
+
+export interface LyricsBulkStatus {
+  running: boolean;
+  total: number;
+  done: number;
+  found: number;
+  error: string | null;
+  finished_at: string | null;
+}

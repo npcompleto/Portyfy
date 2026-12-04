@@ -4,7 +4,7 @@ from app.auth.users import normalize_groups
 from app.config import Settings
 from app.main import create_app
 
-from .conftest import login
+from .conftest import FakeLrcLib, login
 
 
 def test_requires_login(client):
@@ -52,7 +52,7 @@ def test_user_without_group_is_rejected(tmp_path):
         scan_on_startup=False,
         mock_users=[{"username": "ospite", "display_name": "Ospite", "groups": ["altro"]}],
     )
-    with TestClient(create_app(s)) as c:
+    with TestClient(create_app(s, lyrics_provider=FakeLrcLib())) as c:
         r = c.post("/api/auth/mock/login", json={"username": "ospite"})
         assert r.status_code == 403
 

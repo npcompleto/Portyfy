@@ -1,5 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Disc3, Download, Home, ListMusic, Mic2, RefreshCw, Search } from "lucide-react";
+import {
+  Disc3,
+  Download,
+  Home,
+  ListMusic,
+  Mic2,
+  MicVocal,
+  RefreshCw,
+  Search,
+} from "lucide-react";
 import { useEffect, useRef } from "react";
 import { NavLink } from "react-router-dom";
 import { api } from "../lib/api";
@@ -54,6 +63,17 @@ export default function Sidebar({ user }: { user: User }) {
     queryFn: api.libraryStatus,
     refetchInterval: (q) => (q.state.data?.running ? 1500 : 30_000),
   });
+  const lyricsStatus = useQuery({
+    queryKey: ["lyrics-status"],
+    queryFn: api.lyricsStatus,
+    enabled: user.is_admin,
+    refetchInterval: (q) => (q.state.data?.running ? 1500 : false),
+  });
+  const fetchLyrics = useMutation({
+    mutationFn: api.fetchMissingLyrics,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["lyrics-status"] }),
+  });
+  const ls = lyricsStatus.data;
   const scan = useMutation({
     mutationFn: api.scan,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["library-status"] }),
@@ -110,6 +130,23 @@ export default function Sidebar({ user }: { user: User }) {
               <RefreshCw className={`h-3.5 w-3.5 ${running ? "animate-spin" : ""}`} />
               {running ? "Scansione in corso…" : "Aggiorna libreria"}
             </button>
+          )}
+          {user.is_admin && (
+            <button
+              type="button"
+              onClick={() => fetchLyrics.mutate()}
+              disabled={ls?.running || fetchLyrics.isPending}
+              className="flex items-center gap-2 rounded-full border border-white/20 px-3 py-1.5 font-semibold text-white transition hover:border-white disabled:opacity-60"
+            >
+              <MicVocal className={`h-3.5 w-3.5 ${ls?.running ? "animate-pulse" : ""}`} />
+              {ls?.running ? `Testi: ${ls.done}/${ls.total}…` : "Recupera testi mancanti"}
+            </button>
+          )}
+          {user.is_admin && ls && !ls.running && ls.finished_at && (
+            <p>
+              Testi trovati: {ls.found}/{ls.total}
+              {ls.error && <span className="text-amber-400"> · {ls.error}</span>}
+            </p>
           )}
           {user.is_admin && s?.last_result && !running && (
             <p>

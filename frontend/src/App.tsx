@@ -13,6 +13,7 @@ import ArtistsPage from "./pages/ArtistsPage";
 import DownloadsPage from "./pages/DownloadsPage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
+import LyricsPage from "./pages/LyricsPage";
 import NotFound from "./pages/NotFound";
 import SearchPage from "./pages/SearchPage";
 import TracksPage from "./pages/TracksPage";
@@ -47,6 +48,7 @@ export default function App() {
             <Route path="/albums/:id" element={<AlbumPage />} />
             <Route path="/artists" element={<ArtistsPage />} />
             <Route path="/artists/:id" element={<ArtistPage />} />
+            <Route path="/lyrics" element={<LyricsPage />} />
             {me.data.is_admin && <Route path="/downloads" element={<DownloadsPage />} />}
             <Route path="*" element={<NotFound />} />
           </Routes>

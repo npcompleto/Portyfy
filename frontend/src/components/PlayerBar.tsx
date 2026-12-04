@@ -1,5 +1,6 @@
 import {
   ListMusic,
+  MicVocal,
   Pause,
   Play,
   Repeat,
@@ -12,7 +13,8 @@ import {
   VolumeX,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { registerAudio } from "../lib/audio";
 import { formatTime } from "../lib/format";
 import { currentTrack, usePlayer } from "../lib/player";
 import Cover from "./Cover";
@@ -73,9 +75,16 @@ export default function PlayerBar() {
     toggleQueue,
   } = usePlayer();
 
+  const navigate = useNavigate();
+  const onLyrics = useLocation().pathname === "/lyrics";
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [seek, setSeek] = useState<number | null>(null);
+
+  useEffect(() => {
+    registerAudio(audioRef.current);
+    return () => registerAudio(null);
+  }, []);
 
   // cambio brano o richiesta di ripartire da capo
   useEffect(() => {
@@ -268,6 +277,15 @@ export default function PlayerBar() {
       </div>
 
       <div className="flex items-center justify-end gap-3">
+        <button
+          type="button"
+          onClick={() => (onLyrics ? navigate(-1) : navigate("/lyrics"))}
+          aria-label="Testo"
+          aria-pressed={onLyrics}
+          className={onLyrics ? "text-accent" : iconBtn}
+        >
+          <MicVocal className="h-4 w-4" />
+        </button>
         <button
           type="button"
           onClick={toggleQueue}

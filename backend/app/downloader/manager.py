@@ -3,6 +3,7 @@
 import logging
 import shutil
 import threading
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,11 +43,13 @@ class DownloadManager:
         settings: Settings,
         scanner: LibraryScanner,
         backend: DownloaderBackend,
+        on_imported: Callable[[int], None] | None = None,
     ):
         self.session_factory = session_factory
         self.settings = settings
         self.scanner = scanner
         self.backend = backend
+        self.on_imported = on_imported
         self.executor = ThreadPoolExecutor(
             max_workers=max(1, settings.download_concurrency), thread_name_prefix="download"
         )
@@ -222,6 +225,14 @@ class DownloadManager:
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(audio.path, dest)
             track_id = self.scanner.import_file(dest)
+            if self.on_imported:
+                # es. ricerca del testo: non deve far fallire il download
+                try:
+                    self.on_imported(track_id)
+                except Exception:
+                    log.warning(
+                        "Post-elaborazione fallita per il brano %s", track_id, exc_info=True
+                    )
             self._set(job_id, status="done", track_id=track_id, finished_at=utcnow())
             log.info("Download completato: %s -> %s", snapshot["url"], dest)
         except DownloadCanceled:
