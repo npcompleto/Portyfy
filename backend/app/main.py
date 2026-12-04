@@ -6,18 +6,23 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from starlette.middleware.sessions import SessionMiddleware
 
+from .api.downloads import router as downloads_router
 from .api.library import router as library_router
 from .auth.routes import build_oauth
 from .auth.routes import router as auth_router
 from .config import Settings, get_settings
 from .db import make_engine, make_session_factory
+from .downloader.backend import DownloaderBackend, YtDlpBackend
+from .downloader.manager import DownloadManager
 from .library.scanner import LibraryScanner
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("portyfy")
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, downloader: DownloaderBackend | None = None
+) -> FastAPI:
     settings = settings or get_settings()
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     settings.covers_dir.mkdir(parents=True, exist_ok=True)
@@ -26,19 +31,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     engine = make_engine(settings.database_url)
     session_factory = make_session_factory(engine)
     scanner = LibraryScanner(session_factory, settings.music_dir, settings.covers_dir)
+    downloads = DownloadManager(
+        session_factory, settings, scanner, downloader or YtDlpBackend(settings)
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         log.info("Portyfy avviato (auth=%s, musica=%s)", settings.auth_mode, settings.music_dir)
         if settings.scan_on_startup:
             scanner.start_background()
+        downloads.start()
         yield
+        downloads.shutdown()
         engine.dispose()
 
     app = FastAPI(title="Portyfy", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
     app.state.session_factory = session_factory
     app.state.scanner = scanner
+    app.state.downloads = downloads
     app.state.oauth = build_oauth(settings)
 
     app.add_middleware(
@@ -52,6 +63,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(auth_router)
     app.include_router(library_router)
+    app.include_router(downloads_router)
 
     @app.get("/api/health", tags=["system"])
     def health():

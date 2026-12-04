@@ -9,6 +9,8 @@ FROM python:3.12-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
+# yt-dlp usa un runtime JavaScript (Deno) per le verifiche di YouTube
+COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
 WORKDIR /app
 COPY backend/pyproject.toml ./
 COPY backend/app ./app

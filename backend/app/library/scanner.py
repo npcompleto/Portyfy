@@ -131,6 +131,57 @@ def iter_audio_files(root: Path):
                 yield Path(dirpath) / name
 
 
+def _import(
+    db: Session,
+    cache: _Cache,
+    file: Path,
+    rel: str,
+    st: os.stat_result,
+    track: Track | None,
+    covers_dir: Path,
+) -> bool | None:
+    """Crea/aggiorna il brano: True se creato, False se aggiornato, None se illeggibile."""
+    tags = read_tags(file)
+    if tags is None:
+        return None
+    artist = cache.artist(tags.artist)
+    album_artist = cache.artist(tags.album_artist)
+    album = cache.album(tags.album, album_artist, tags.year)
+    created = track is None
+    if track is None:
+        track = Track(path=rel)
+        db.add(track)
+    track.title = tags.title
+    track.artist_id = artist.id
+    track.album_id = album.id
+    track.track_no = tags.track_no
+    track.disc_no = tags.disc_no
+    track.year = tags.year
+    track.genre = tags.genre
+    track.duration = tags.duration
+    track.mtime = st.st_mtime
+    track.size = st.st_size
+
+    if album.cover is None:
+        data = embedded_cover(file) or folder_cover(file.parent)
+        name = f"album_{album.id}.jpg"
+        if data and save_cover(data, covers_dir / name):
+            album.cover = name
+    return created
+
+
+def import_file(db: Session, music_dir: Path, covers_dir: Path, file: Path) -> Track:
+    """Importa (o aggiorna) un singolo file già presente in music_dir."""
+    music_dir = music_dir.resolve()
+    file = file.resolve()
+    rel = file.relative_to(music_dir).as_posix()
+    track = db.scalar(select(Track).where(Track.path == rel))
+    if _import(db, _Cache(db), file, rel, file.stat(), track, covers_dir) is None:
+        raise ValueError(f"Formato audio non riconosciuto: {rel}")
+    db.commit()
+    return db.scalar(select(Track).where(Track.path == rel))
+
+
 def scan_library(db: Session, music_dir: Path, covers_dir: Path) -> ScanResult:
     started = time.monotonic()
     result = ScanResult()
@@ -148,35 +199,13 @@ def scan_library(db: Session, music_dir: Path, covers_dir: Path) -> ScanResult:
             if track and track.mtime == st.st_mtime and track.size == st.st_size:
                 result.unchanged += 1
                 continue
-            tags = read_tags(file)
-            if tags is None:
+            created = _import(db, cache, file, rel, st, track, covers_dir)
+            if created is None:
                 result.errors.append(f"{rel}: formato non riconosciuto")
-                continue
-            artist = cache.artist(tags.artist)
-            album_artist = cache.artist(tags.album_artist)
-            album = cache.album(tags.album, album_artist, tags.year)
-            if track is None:
-                track = Track(path=rel)
-                db.add(track)
+            elif created:
                 result.added += 1
             else:
                 result.updated += 1
-            track.title = tags.title
-            track.artist_id = artist.id
-            track.album_id = album.id
-            track.track_no = tags.track_no
-            track.disc_no = tags.disc_no
-            track.year = tags.year
-            track.genre = tags.genre
-            track.duration = tags.duration
-            track.mtime = st.st_mtime
-            track.size = st.st_size
-
-            if album.cover is None:
-                data = embedded_cover(file) or folder_cover(file.parent)
-                name = f"album_{album.id}.jpg"
-                if data and save_cover(data, covers_dir / name):
-                    album.cover = name
         except Exception as exc:  # un file rotto non deve fermare la scansione
             log.warning("Errore leggendo %s", rel, exc_info=True)
             result.errors.append(f"{rel}: {exc}")
@@ -232,6 +261,11 @@ class LibraryScanner:
         finally:
             self.running = False
             self._lock.release()
+
+    def import_file(self, file: Path) -> int:
+        """Importa un file attendendo l'eventuale scansione in corso. Ritorna l'id del brano."""
+        with self._lock, self.session_factory() as db:
+            return import_file(db, self.music_dir, self.covers_dir, file).id
 
     def start_background(self) -> bool:
         if self.running:

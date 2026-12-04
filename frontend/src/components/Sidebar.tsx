@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Disc3, Home, ListMusic, Mic2, RefreshCw, Search } from "lucide-react";
+import { Disc3, Download, Home, ListMusic, Mic2, RefreshCw, Search } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { NavLink } from "react-router-dom";
 import { api } from "../lib/api";
+import { isActive, useDownloads } from "../lib/downloads";
 import { plural } from "../lib/format";
 import type { User } from "../lib/types";
 
@@ -16,7 +17,13 @@ const library = [
   { to: "/artists", label: "Artisti", icon: Mic2 },
 ];
 
-function Item({ to, label, icon: Icon, end }: (typeof nav)[number]) {
+function Item({
+  to,
+  label,
+  icon: Icon,
+  end,
+  badge,
+}: (typeof nav)[number] & { badge?: number }) {
   return (
     <NavLink
       to={to}
@@ -29,12 +36,19 @@ function Item({ to, label, icon: Icon, end }: (typeof nav)[number]) {
     >
       <Icon className="h-6 w-6" />
       <span className="hidden lg:inline">{label}</span>
+      {!!badge && (
+        <span className="ml-auto hidden rounded-full bg-accent px-2 text-xs font-bold text-black lg:inline">
+          {badge}
+        </span>
+      )}
     </NavLink>
   );
 }
 
 export default function Sidebar({ user }: { user: User }) {
   const qc = useQueryClient();
+  const downloads = useDownloads(user.is_admin);
+  const activeDownloads = downloads.data?.filter(isActive).length ?? 0;
   const status = useQuery({
     queryKey: ["library-status"],
     queryFn: api.libraryStatus,
@@ -68,6 +82,9 @@ export default function Sidebar({ user }: { user: User }) {
         {nav.map((n) => (
           <Item key={n.to} {...n} />
         ))}
+        {user.is_admin && (
+          <Item to="/downloads" label="Scarica" icon={Download} badge={activeDownloads} />
+        )}
       </nav>
       <nav className="flex flex-1 flex-col rounded-lg bg-bg p-3">
         <div className="hidden px-3 py-2 text-sm font-semibold text-muted lg:block">

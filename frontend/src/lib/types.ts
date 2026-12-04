@@ -82,3 +82,53 @@ export interface LibraryStatus {
     seconds: number;
   } | null;
 }
+
+export interface MetadataSuggestion {
+  title: string;
+  artist: string;
+  album: string;
+  year: number | null;
+}
+
+export interface LookupEntry {
+  video_id: string;
+  url: string;
+  title: string;
+  channel: string;
+  duration: number | null;
+  thumbnail: string | null;
+  suggestion: MetadataSuggestion;
+  existing: "in_library" | "queued" | null;
+}
+
+export type JobStatus =
+  | "queued"
+  | "downloading"
+  | "converting"
+  | "tagging"
+  | "done"
+  | "failed"
+  | "canceled";
+
+export interface DownloadJob extends MetadataSuggestion {
+  id: number;
+  video_id: string;
+  url: string;
+  source_title: string;
+  thumbnail: string | null;
+  status: JobStatus;
+  progress: number | null;
+  error: string | null;
+  track_id: number | null;
+  album_id: number | null;
+  requested_by: string;
+  created_at: string;
+  finished_at: string | null;
+}
+
+export interface DownloadItem extends MetadataSuggestion {
+  video_id: string;
+  url: string;
+  source_title: string;
+  thumbnail: string | null;
+}

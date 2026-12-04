@@ -51,6 +51,15 @@ class Settings(BaseSettings):
 
     scan_on_startup: bool = True
 
+    # Download (yt-dlp)
+    download_concurrency: int = 2
+    # qualità VBR di LAME: 0 = migliore (~245 kbps), 9 = peggiore
+    download_mp3_quality: str = "0"
+    download_max_playlist: int = 200
+    download_search_results: int = 10
+    # file cookie in formato Netscape (video con limiti d'età, ecc.)
+    ytdlp_cookies_file: Path | None = None
+
     @property
     def database_url(self) -> str:
         return f"sqlite:///{self.data_dir / 'portyfy.db'}"
@@ -58,6 +67,10 @@ class Settings(BaseSettings):
     @property
     def covers_dir(self) -> Path:
         return self.data_dir / "covers"
+
+    @property
+    def tmp_dir(self) -> Path:
+        return self.data_dir / "tmp"
 
     @property
     def kanidm_metadata_url(self) -> str:

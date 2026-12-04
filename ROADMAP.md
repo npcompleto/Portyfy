@@ -81,18 +81,20 @@ portyfy/
 
 ## Fase 3 — Download audio da YouTube (yt-dlp) ⭐
 
-- [ ] Endpoint per incollare un URL (video singolo o **playlist**) o cercare direttamente (`ytsearch:`)
-- [ ] Anteprima prima del download: titolo, durata, canale, thumbnail
-- [ ] Estrazione audio con yt-dlp + ffmpeg (`bestaudio`, post-processor `FFmpegExtractAudio`) in **MP3** (predefinito, configurabile)
-- [ ] **Coda di job in background** con stato persistito (`queued → downloading → converting → tagging → done/failed`)
-- [ ] **Avanzamento in tempo reale** nella UI tramite Server-Sent Events (progress hook di yt-dlp)
-- [ ] Pulizia metadati: parsing "Artista - Titolo", rimozione suffissi tipo "(Official Video)", modifica manuale prima del salvataggio
+- [x] Endpoint per incollare un URL (video singolo o **playlist**) o cercare direttamente (`ytsearch:`)
+- [x] Anteprima prima del download: titolo, durata, canale, thumbnail
+- [x] Estrazione audio con yt-dlp + ffmpeg (`bestaudio`, post-processor `FFmpegExtractAudio`) in **MP3** (predefinito, configurabile)
+- [x] **Coda di job in background** con stato persistito (`queued → downloading → converting → tagging → done/failed`)
+- [x] **Avanzamento in tempo reale** nella UI tramite Server-Sent Events (progress hook di yt-dlp)
+- [x] Pulizia metadati: parsing "Artista - Titolo", rimozione suffissi tipo "(Official Video)", modifica manuale prima del salvataggio
 - [ ] Arricchimento opzionale tramite **MusicBrainz** (artista/album/anno corretti)
-- [ ] Incorporamento copertina (thumbnail ritagliata quadrata) e tag; salvataggio in `MUSIC_DIR/Artista/Album/`
-- [ ] Import automatico in libreria a fine download + recupero automatico del testo (Fase 4)
-- [ ] De-duplicazione (stesso video ID già scaricato), retry, annullamento job
-- [ ] Limiti: concorrenza massima, solo ruolo `portyfy_admins` (o permesso dedicato)
-- [ ] Aggiornamento di yt-dlp facilitato (YouTube cambia spesso: comando/pulsante admin o immagine aggiornata)
+- [x] Incorporamento copertina (thumbnail ritagliata quadrata) e tag; salvataggio in `MUSIC_DIR/Artista/Album/`
+- [x] Import automatico in libreria a fine download
+- [ ] Recupero automatico del testo a fine download (Fase 4)
+- [x] De-duplicazione (stesso video ID già scaricato), retry, annullamento job
+- [x] Limiti: concorrenza massima, solo ruolo `portyfy_admins` (o permesso dedicato)
+- [x] Versione di yt-dlp visibile nella pagina; aggiornamento ricostruendo l'immagine Docker
+- [x] Ripresa automatica dei download interrotti da un riavvio
 
 > Nota: usare la funzione solo per contenuti che si ha il diritto di scaricare, nel rispetto dei termini di servizio di YouTube e del diritto d'autore.
 

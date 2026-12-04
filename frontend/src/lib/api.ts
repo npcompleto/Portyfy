@@ -4,7 +4,10 @@ import type {
   Artist,
   ArtistDetail,
   AuthConfig,
+  DownloadItem,
+  DownloadJob,
   LibraryStatus,
+  LookupEntry,
   Page,
   SearchResult,
   Track,
@@ -60,5 +63,26 @@ export const api = {
   search: (q: string) => request<SearchResult>(`/api/search?${qs({ q })}`),
 
   libraryStatus: () => request<LibraryStatus>("/api/library/status"),
+  downloadsInfo: () =>
+    request<{ ytdlp_version: string; concurrency: number; format: string }>(
+      "/api/downloads/info",
+    ),
+  lookup: (query: string) =>
+    request<{ entries: LookupEntry[] }>("/api/downloads/lookup", {
+      method: "POST",
+      body: JSON.stringify({ query }),
+    }),
+  enqueue: (items: DownloadItem[]) =>
+    request<{ created: DownloadJob[]; skipped: { title: string; reason: string }[] }>(
+      "/api/downloads",
+      { method: "POST", body: JSON.stringify({ items }) },
+    ),
+  downloads: () => request<DownloadJob[]>("/api/downloads"),
+  cancelDownload: (id: number) =>
+    request<void>(`/api/downloads/${id}/cancel`, { method: "POST" }),
+  retryDownload: (id: number) => request<void>(`/api/downloads/${id}/retry`, { method: "POST" }),
+  removeDownload: (id: number) => request<void>(`/api/downloads/${id}`, { method: "DELETE" }),
+  clearDownloads: () => request<void>("/api/downloads/clear", { method: "POST" }),
+
   scan: () => request<{ started: boolean }>("/api/library/scan", { method: "POST" }),
 };

@@ -69,3 +69,27 @@ class Track(Base):
 
     artist: Mapped[Artist] = relationship()
     album: Mapped[Album] = relationship(back_populates="tracks")
+
+
+class DownloadJob(Base):
+    __tablename__ = "download_jobs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    video_id: Mapped[str] = mapped_column(String, index=True)
+    url: Mapped[str] = mapped_column(String)
+    source_title: Mapped[str] = mapped_column(String, default="")
+    thumbnail: Mapped[str | None] = mapped_column(String, nullable=True)
+    # metadati scelti per il file finale
+    title: Mapped[str] = mapped_column(String)
+    artist: Mapped[str] = mapped_column(String)
+    album: Mapped[str] = mapped_column(String)
+    year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # queued | downloading | converting | tagging | done | failed | canceled
+    status: Mapped[str] = mapped_column(String, default="queued", index=True)
+    error: Mapped[str | None] = mapped_column(String, nullable=True)
+    track_id: Mapped[int | None] = mapped_column(
+        ForeignKey("tracks.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

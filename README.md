@@ -3,8 +3,8 @@
 Web app musicale self-hosted in stile Spotify, pensata per la famiglia: ognuno accede con il
 proprio account **Kanidm**, la musica resta sul tuo server.
 
-Stato: **Fase 0 + Fase 1** della [roadmap](ROADMAP.md) (libreria, player, coda, ricerca,
-autenticazione simulata e Kanidm). In arrivo: download da YouTube (yt-dlp → MP3) e testi.
+Stato: **Fasi 0, 1 e 3** della [roadmap](ROADMAP.md): libreria, player, coda, ricerca,
+autenticazione simulata e Kanidm, download da YouTube in MP3. In arrivo: testi sincronizzati.
 
 ## Avvio rapido (Docker)
 
@@ -40,6 +40,26 @@ cd backend && .venv/bin/pytest && .venv/bin/ruff check .
 cd frontend && npm run build
 ```
 
+## Download da YouTube
+
+Nella pagina **Scarica** (solo amministratori) incolla il link di un video o di una playlist,
+oppure cerca per titolo. Per ogni risultato Portyfy propone artista, titolo, album e anno
+(ripuliti da "(Official Video)", "[Lyrics]", suffissi "VEVO"/"- Topic"…), modificabili prima di
+scaricare. Ogni brano viene:
+
+1. scaricato con **yt-dlp** (miglior audio disponibile) e convertito in **MP3** VBR con ffmpeg;
+2. taggato (ID3: titolo, artista, album, anno, link sorgente) con la miniatura ritagliata
+   quadrata come copertina;
+3. salvato in `music/<Artista>/<Album>/<Titolo>.mp3` e aggiunto subito alla libreria.
+
+L'avanzamento arriva in tempo reale (Server-Sent Events); i download si possono annullare e
+riprovare, e quelli interrotti da un riavvio ripartono da soli. Lo stesso video non viene
+scaricato due volte.
+
+YouTube cambia spesso: se i download smettono di funzionare aggiorna yt-dlp ricostruendo
+l'immagine (`docker compose build --pull && docker compose up -d`). Usa la funzione solo per
+contenuti che hai il diritto di scaricare.
+
 ## Autenticazione
 
 | `PORTYFY_AUTH_MODE` | Comportamento |
@@ -50,7 +70,7 @@ cd frontend && npm run build
 Gli utenti vengono creati al primo accesso. I ruoli arrivano dai gruppi Kanidm:
 
 - `portyfy_users` → può accedere e ascoltare
-- `portyfy_admins` → in più: scansione libreria (e in futuro download)
+- `portyfy_admins` → in più: scansione libreria e download da YouTube
 
 ### Configurazione Kanidm
 
@@ -87,9 +107,10 @@ Portyfy va esposto in HTTPS tramite un reverse proxy (Caddy, Traefik, nginx) che
 backend/app/
   auth/       login mock + Kanidm, provisioning utenti, dipendenze di autorizzazione
   library/    scansione incrementale della cartella musica, copertine
-  api/        API REST: brani, album, artisti, ricerca, streaming (HTTP Range)
+  downloader/ yt-dlp, pulizia metadati, tag ID3, coda dei download
+  api/        API REST: brani, album, artisti, ricerca, streaming (HTTP Range), download
 frontend/src/
   components/ player, coda, sidebar, liste brani, card
-  pages/      home, cerca, brani, album, artisti, login
+  pages/      home, cerca, brani, album, artisti, scarica, login
   lib/        client API, store del player (zustand)
 ```
