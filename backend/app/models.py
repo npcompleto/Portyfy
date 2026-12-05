@@ -66,6 +66,12 @@ class Track(Base):
     mtime: Mapped[float] = mapped_column(Float)
     size: Mapped[int] = mapped_column(Integer)
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    bitrate: Mapped[int | None] = mapped_column(Integer, nullable=True)  # kbps
+    # ReplayGain (dB rispetto a -18 LUFS) e picchi lineari: dai tag o analizzati con ffmpeg
+    rg_track_gain: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rg_track_peak: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rg_album_gain: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rg_album_peak: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     artist: Mapped[Artist] = relationship()
     album: Mapped[Album] = relationship(back_populates="tracks")

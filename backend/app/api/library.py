@@ -1,4 +1,6 @@
+import logging
 import mimetypes
+import time
 from pathlib import Path
 from typing import Literal
 
@@ -9,17 +11,26 @@ from sqlalchemy.orm import Session, joinedload
 
 from ..auth.deps import current_user, require_admin
 from ..db import get_db
-from ..models import Album, Artist, Track
+from ..library.covers import save_cover
+from ..library.radio import build_radio
+from ..library.tagedit import TagWriteError, write_cover, write_tags
+from ..library.transcode import QUALITIES, TranscodeError, Transcoder
+from ..models import Album, Artist, Track, User
 from .schemas import (
     AlbumDetail,
+    AlbumEdit,
     AlbumOut,
     ArtistDetail,
     ArtistOut,
+    Gain,
     Page,
     Ref,
     SearchResult,
+    TrackEdit,
     TrackOut,
 )
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["library"], dependencies=[Depends(current_user)])
 
@@ -54,6 +65,15 @@ def track_out(t: Track) -> TrackOut:
         genre=t.genre,
         cover_url=cover_url(t.album),
         stream_url=f"/api/tracks/{t.id}/stream",
+        bitrate=t.bitrate,
+        gain=Gain(
+            track_gain=t.rg_track_gain,
+            track_peak=t.rg_track_peak,
+            album_gain=t.rg_album_gain,
+            album_peak=t.rg_album_peak,
+        )
+        if t.rg_track_gain is not None or t.rg_album_gain is not None
+        else None,
     )
 
 
@@ -165,15 +185,36 @@ def get_track(track_id: int, db: Session = Depends(get_db)):
     return track_out(_get_track(db, track_id))
 
 
-@router.get("/tracks/{track_id}/stream")
-def stream_track(track_id: int, request: Request, db: Session = Depends(get_db)):
-    track = db.get(Track, track_id)
-    if track is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Brano non trovato")
+def _track_file(request: Request, track: Track) -> Path:
     music_dir: Path = request.app.state.settings.music_dir.resolve()
     path = (music_dir / track.path).resolve()
     if not path.is_relative_to(music_dir) or not path.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "File non disponibile")
+    return path
+
+
+@router.get("/tracks/{track_id}/stream")
+def stream_track(
+    track_id: int,
+    request: Request,
+    quality: Literal["original", "normal", "low"] = "original",
+    db: Session = Depends(get_db),
+):
+    track = db.get(Track, track_id)
+    if track is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Brano non trovato")
+    path = _track_file(request, track)
+    kbps = QUALITIES.get(quality)
+    # niente transcodifica se il file è già un MP3 leggero
+    lighter = path.suffix.lower() == ".mp3" and track.bitrate and track.bitrate <= (kbps or 0) + 8
+    if kbps and not lighter:
+        transcoder: Transcoder = request.app.state.transcoder
+        try:
+            out = transcoder.get(path, f"{track.id}_{int(track.mtime or 0)}", kbps)
+        except TranscodeError as exc:
+            log.warning("Transcodifica fallita per %s: %s", track.path, exc)
+        else:
+            return FileResponse(out, media_type="audio/mpeg")
     media_type = AUDIO_MIME.get(path.suffix.lower()) or mimetypes.guess_type(path.name)[0]
     # FileResponse gestisce le richieste HTTP Range (seek)
     return FileResponse(path, media_type=media_type or "application/octet-stream")
@@ -326,6 +367,10 @@ def library_status(request: Request, db: Session = Depends(get_db)):
         "tracks": db.scalar(select(func.count()).select_from(Track)),
         "albums": db.scalar(select(func.count()).select_from(Album)),
         "artists": db.scalar(select(func.count()).select_from(Artist)),
+        "loudness": request.app.state.loudness.status_dict(),
+        "loudness_missing": db.scalar(
+            select(func.count()).select_from(Track).where(Track.rg_track_gain.is_(None))
+        ),
     }
 
 
@@ -335,3 +380,131 @@ def library_status(request: Request, db: Session = Depends(get_db)):
 def library_scan(request: Request):
     started = request.app.state.scanner.start_background()
     return {"started": started}
+
+
+@router.post(
+    "/library/loudness",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(require_admin)],
+)
+def library_loudness(request: Request):
+    """Analizza il volume dei brani privi di ReplayGain (serve ffmpeg)."""
+    return {"started": request.app.state.loudness.start()}
+
+
+# --- Editor di metadati (admin) ---------------------------------------------
+
+
+def _write_and_reimport(request: Request, files: list[Path], changes: dict) -> list[int]:
+    for f in files:
+        try:
+            write_tags(f, changes)
+        except TagWriteError as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    return request.app.state.scanner.reimport(files)
+
+
+@router.patch("/tracks/{track_id}", response_model=TrackOut, dependencies=[Depends(require_admin)])
+def edit_track(track_id: int, body: TrackEdit, request: Request, db: Session = Depends(get_db)):
+    track = _get_track(db, track_id)
+    changes = body.model_dump(include=body.model_fields_set)
+    if not changes:
+        return track_out(track)
+    for key in ("title", "artist", "album"):
+        if key in changes and not (changes[key] or "").strip():
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"'{key}' obbligatorio")
+    changes = {k: v.strip() if isinstance(v, str) else v for k, v in changes.items()}
+    path = _track_file(request, track)
+    db.close()
+    _write_and_reimport(request, [path], changes)
+    db.expire_all()
+    return track_out(_get_track(db, track_id))
+
+
+@router.patch("/albums/{album_id}", dependencies=[Depends(require_admin)])
+def edit_album(album_id: int, body: AlbumEdit, request: Request, db: Session = Depends(get_db)):
+    """Riscrive i tag di tutti i brani; ritorna l'id dell'album (può cambiare)."""
+    album = db.get(Album, album_id)
+    if album is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Album non trovato")
+    changes = body.model_dump(include=body.model_fields_set)
+    for key in ("title", "artist"):
+        if key in changes and not (changes[key] or "").strip():
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"'{key}' obbligatorio")
+    mapped = {
+        {"title": "album", "artist": "album_artist"}.get(k, k): v.strip()
+        if isinstance(v, str)
+        else v
+        for k, v in changes.items()
+    }
+    tracks = list(db.scalars(select(Track).where(Track.album_id == album_id)))
+    if not mapped or not tracks:
+        return {"album_id": album_id}
+    files = [_track_file(request, t) for t in tracks]
+    first_id = tracks[0].id
+    db.close()
+    _write_and_reimport(request, files, mapped)
+    db.expire_all()
+    return {"album_id": db.get(Track, first_id).album_id}
+
+
+@router.put("/albums/{album_id}/cover", dependencies=[Depends(require_admin)])
+async def replace_cover(album_id: int, request: Request, db: Session = Depends(get_db)):
+    """Sostituisce la copertina (corpo = immagine) e la incorpora nei file che la supportano."""
+    data = await request.body()
+    if not data or len(data) > 15 * 1024 * 1024:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "Immagine mancante o troppo grande"
+        )
+    album = db.get(Album, album_id)
+    if album is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Album non trovato")
+    covers_dir: Path = request.app.state.settings.covers_dir
+    name = f"album_{album.id}_{int(time.time())}.jpg"
+    if not save_cover(data, covers_dir / name):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Immagine non valida")
+    jpeg = (covers_dir / name).read_bytes()
+    embedded = 0
+    for t in db.scalars(select(Track).where(Track.album_id == album_id)):
+        try:
+            if write_cover(_track_file(request, t), jpeg):
+                embedded += 1
+        except (TagWriteError, HTTPException):
+            log.warning("Copertina non incorporata in %s", t.path, exc_info=True)
+    old = album.cover
+    album.cover = name
+    db.commit()
+    if old and old != name:
+        (covers_dir / old).unlink(missing_ok=True)
+    return {"cover_url": cover_url(album), "embedded": embedded}
+
+
+# --- Radio ----------------------------------------------------------------------
+
+
+@router.get("/radio", response_model=list[TrackOut])
+def radio(
+    track_id: int | None = None,
+    artist_id: int | None = None,
+    genre: str | None = Query(None, max_length=200),
+    limit: int = Query(50, ge=1, le=200),
+    exclude: str | None = Query(None, description="id separati da virgola"),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    if track_id is None and artist_id is None and not genre:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "Serve un brano, artista o genere"
+        )
+    skip = {int(x) for x in (exclude or "").split(",") if x.strip().isdigit()}
+    ids = build_radio(
+        db,
+        user.id,
+        track_id=track_id,
+        artist_id=artist_id,
+        genre=genre,
+        limit=limit,
+        exclude=skip,
+    )
+    tracks = {t.id: t for t in db.scalars(_track_query().where(Track.id.in_(ids))).unique()}
+    return [track_out(tracks[i]) for i in ids if i in tracks]

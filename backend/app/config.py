@@ -58,6 +58,12 @@ class Settings(BaseSettings):
     # cerca il testo su LRCLIB a fine download
     lyrics_fetch_after_download: bool = True
 
+    # Volume: analisi EBU R128 (ffmpeg) dei brani senza tag ReplayGain
+    loudness_analyze_after_download: bool = True
+
+    # Transcodifica per client a bassa banda (?quality=normal|low)
+    transcode_cache_mb: int = 1024
+
     # Download (yt-dlp)
     download_concurrency: int = 2
     # qualità VBR di LAME: 0 = migliore (~245 kbps), 9 = peggiore
@@ -74,6 +80,10 @@ class Settings(BaseSettings):
     @property
     def covers_dir(self) -> Path:
         return self.data_dir / "covers"
+
+    @property
+    def transcode_dir(self) -> Path:
+        return self.data_dir / "transcode"
 
     @property
     def tmp_dir(self) -> Path:

@@ -17,7 +17,9 @@ from .config import Settings, get_settings
 from .db import make_engine, make_session_factory
 from .downloader.backend import DownloaderBackend, YtDlpBackend
 from .downloader.manager import DownloadManager
+from .library.loudness import LoudnessAnalyzer
 from .library.scanner import LibraryScanner
+from .library.transcode import Transcoder
 from .lyrics.lrclib import LrcLibClient, LyricsProvider
 from .lyrics.service import LyricsService
 
@@ -41,12 +43,24 @@ def create_app(
     lyrics = LyricsService(
         session_factory, settings, lyrics_provider or LrcLibClient(settings.lrclib_url)
     )
+    loudness = LoudnessAnalyzer(session_factory, settings.music_dir)
+    transcoder = Transcoder(settings.transcode_dir, settings.transcode_cache_mb)
+
+    def after_download(track_id: int) -> None:
+        if settings.loudness_analyze_after_download:
+            try:
+                loudness.analyze_track(track_id)
+            except Exception:
+                log.warning("Analisi del volume fallita per %s", track_id, exc_info=True)
+        if settings.lyrics_fetch_after_download:
+            lyrics.fetch_for_track(track_id)
+
     downloads = DownloadManager(
         session_factory,
         settings,
         scanner,
         downloader or YtDlpBackend(settings),
-        on_imported=lyrics.fetch_for_track if settings.lyrics_fetch_after_download else None,
+        on_imported=after_download,
     )
 
     @asynccontextmanager
@@ -65,6 +79,8 @@ def create_app(
     app.state.scanner = scanner
     app.state.downloads = downloads
     app.state.lyrics = lyrics
+    app.state.loudness = loudness
+    app.state.transcoder = transcoder
     app.state.oauth = build_oauth(settings)
 
     app.add_middleware(
