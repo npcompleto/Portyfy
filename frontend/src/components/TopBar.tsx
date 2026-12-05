@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { usePlayer } from "../lib/player";
+import { snapshot } from "../lib/playerSync";
 import type { User } from "../lib/types";
 
 export default function TopBar({ user }: { user: User }) {
@@ -13,7 +14,11 @@ export default function TopBar({ user }: { user: User }) {
   const menuRef = useRef<HTMLDivElement>(null);
 
   const logout = useMutation({
-    mutationFn: api.logout,
+    mutationFn: async () => {
+      // salva coda e posizione finché la sessione è ancora valida
+      await api.savePlayerState(snapshot()).catch(() => {});
+      await api.logout();
+    },
     onSuccess: () => {
       usePlayer.setState({ queue: [], original: null, index: -1, isPlaying: false });
       qc.clear();

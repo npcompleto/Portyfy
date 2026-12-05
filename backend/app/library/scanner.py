@@ -14,6 +14,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from ..models import Album, Artist, Track
 from .covers import embedded_cover, folder_cover, save_cover
+from .loudness import apply as apply_gain
+from .loudness import read_replaygain
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +35,7 @@ class TrackTags:
     year: int | None
     genre: str | None
     duration: float
+    bitrate: int | None = None
 
 
 def _int_prefix(value: str | None) -> int | None:
@@ -76,6 +79,7 @@ def read_tags(path: Path) -> TrackTags | None:
         year=_year(first("date") or first("year")),
         genre=first("genre"),
         duration=float(getattr(audio.info, "length", 0) or 0),
+        bitrate=round(br / 1000) if (br := getattr(audio.info, "bitrate", 0)) else None,
     )
 
 
@@ -161,6 +165,11 @@ def _import(
     track.duration = tags.duration
     track.mtime = st.st_mtime
     track.size = st.st_size
+    track.bitrate = tags.bitrate
+    gain = read_replaygain(file)
+    # i valori misurati con ffmpeg restano finché il file non porta tag propri
+    if gain.track_gain is not None or created:
+        apply_gain(track, gain)
 
     if album.cover is None:
         data = embedded_cover(file) or folder_cover(file.parent)
@@ -196,7 +205,14 @@ def scan_library(db: Session, music_dir: Path, covers_dir: Path) -> ScanResult:
         try:
             st = file.stat()
             track = existing.get(rel)
-            if track and track.mtime == st.st_mtime and track.size == st.st_size:
+            # bitrate assente = brano importato da una versione precedente: si rilegge
+            # una volta per acquisire bitrate e tag ReplayGain
+            if (
+                track
+                and track.mtime == st.st_mtime
+                and track.size == st.st_size
+                and track.bitrate is not None
+            ):
                 result.unchanged += 1
                 continue
             created = _import(db, cache, file, rel, st, track, covers_dir)
@@ -266,6 +282,14 @@ class LibraryScanner:
         """Importa un file attendendo l'eventuale scansione in corso. Ritorna l'id del brano."""
         with self._lock, self.session_factory() as db:
             return import_file(db, self.music_dir, self.covers_dir, file).id
+
+    def reimport(self, files: list[Path]) -> list[int]:
+        """Rilegge i file indicati (es. dopo una modifica dei tag) e pulisce gli orfani."""
+        with self._lock, self.session_factory() as db:
+            ids = [import_file(db, self.music_dir, self.covers_dir, f).id for f in files]
+            _remove_orphans(db, self.covers_dir)
+            db.commit()
+            return ids
 
     def start_background(self) -> bool:
         if self.running:

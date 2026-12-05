@@ -1,14 +1,10 @@
-/** Accesso all'elemento <audio> del player da altri componenti (es. testi sincronizzati). */
-let element: HTMLAudioElement | null = null;
-
-export function registerAudio(el: HTMLAudioElement | null) {
-  element = el;
-}
+/** Accesso alla posizione del player da altri componenti (es. testi sincronizzati). */
+import { engine } from "./engine";
 
 export function currentTime(): number {
-  return element?.currentTime ?? 0;
+  return engine.currentTime;
 }
 
 export function seekTo(seconds: number) {
-  if (element) element.currentTime = Math.max(0, seconds);
+  engine.seek(seconds);
 }

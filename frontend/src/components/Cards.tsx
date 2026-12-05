@@ -2,7 +2,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { usePlayer } from "../lib/player";
-import type { Album, Artist } from "../lib/types";
+import type { Album, Artist, Playlist } from "../lib/types";
+import PlaylistCover from "./personal/PlaylistCover";
 import Cover from "./Cover";
 import PlayButton from "./PlayButton";
 
@@ -77,6 +78,27 @@ export function ArtistCard({ artist }: { artist: Artist }) {
       cover={<Cover src={artist.cover_url} alt={artist.name} round className="w-full shadow-lg" />}
       title={artist.name}
       subtitle="Artista"
+      onPlay={play}
+    />
+  );
+}
+
+export function PlaylistCard({ playlist }: { playlist: Playlist }) {
+  const qc = useQueryClient();
+  const playTracks = usePlayer((s) => s.playTracks);
+  const play = async () => {
+    const detail = await qc.fetchQuery({
+      queryKey: ["playlist", playlist.id],
+      queryFn: () => api.playlist(playlist.id),
+    });
+    playTracks(detail.entries.map((e) => e.track));
+  };
+  return (
+    <CardShell
+      to={`/playlists/${playlist.id}`}
+      cover={<PlaylistCover playlist={playlist} className="w-full shadow-lg" />}
+      title={playlist.name}
+      subtitle={playlist.description || (playlist.smart ? "Playlist intelligente" : "Playlist")}
       onPlay={play}
     />
   );

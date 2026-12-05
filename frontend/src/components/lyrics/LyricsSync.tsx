@@ -53,8 +53,9 @@ export default function LyricsSync({
         undo();
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // in cattura: precede le scorciatoie globali (↑/↓ qui non cambiano il volume)
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   });
 
   useEffect(() => {

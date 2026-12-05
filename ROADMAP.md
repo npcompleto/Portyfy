@@ -115,22 +115,32 @@ portyfy/
 
 ## Fase 5 — Funzioni personali e playlist
 
-- [ ] Playlist per utente (crea, rinomina, riordina, copertina a mosaico automatica)
-- [ ] "Brani che ti piacciono", artisti/album preferiti
-- [ ] Cronologia di ascolto, "ascoltati di recente", statistiche (top brani/artisti)
-- [ ] Import/export playlist M3U
-- [ ] Playlist intelligenti (regole: genere, anno, mai ascoltati, più ascoltati)
-- [ ] Ripresa della riproduzione (coda e posizione salvate per utente)
+- [x] Playlist per utente (crea, rinomina, riordina, copertina a mosaico automatica)
+- [x] "Brani che ti piacciono", artisti/album preferiti
+- [x] Cronologia di ascolto, "ascoltati di recente", statistiche (top brani/artisti)
+- [x] Import/export playlist M3U
+- [x] Playlist intelligenti (regole: genere, anno, mai ascoltati, più ascoltati)
+- [x] Ripresa della riproduzione (coda e posizione salvate per utente)
+- [ ] Playlist condivise con gli altri membri della famiglia (oggi ogni playlist è privata)
 
 ## Fase 6 — Esperienza avanzata
 
-- [ ] PWA installabile, layout responsive/mobile
-- [ ] Riproduzione gapless e crossfade (Web Audio API)
-- [ ] Equalizzatore e normalizzazione volume (ReplayGain)
-- [ ] Scorciatoie da tastiera, tema chiaro/scuro, colori dinamici dalla copertina
-- [ ] Editor di metadati dalla UI (con scrittura nei tag)
-- [ ] Radio/mix automatico basato su artista o genere
-- [ ] Transcodifica al volo per client a bassa banda
+- [x] PWA installabile (manifest, service worker, icone), layout responsive/mobile con barra
+      di navigazione, mini player e schermata "In riproduzione"
+- [x] Crossfade (0–12 s, curva a potenza costante) e precaricamento del brano successivo
+      con due elementi audio e Web Audio API
+- [ ] Gapless "perfetto" campione per campione (decodifica in AudioBuffer, gestione del
+      padding degli MP3): oggi le pause sono solo ridotte dal precaricamento
+- [x] Equalizzatore a 10 bande con preset
+- [x] Normalizzazione volume: tag ReplayGain/R128 dei file, analisi EBU R128 con ffmpeg per
+      i brani senza tag (job admin e dopo ogni download), modalità brano/album, preamp,
+      protezione dal clipping
+- [x] Scorciatoie da tastiera (con aiuto `?`), tema chiaro/scuro/sistema, colori dinamici
+      dalla copertina
+- [x] Editor di metadati dalla UI (brano e album, con scrittura nei tag e cambio copertina)
+- [x] Radio/mix automatico basato su brano, artista o genere; radio automatica a fine coda
+- [x] Transcodifica al volo (MP3 160/96 kbps) con cache LRU su disco
+- [x] Migrazione automatica dello schema (nuove colonne) per i database esistenti
 
 ## Fase 7 — Operatività
 

@@ -1,4 +1,5 @@
 import logging
+import mimetypes
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -9,13 +10,17 @@ from starlette.middleware.sessions import SessionMiddleware
 from .api.downloads import router as downloads_router
 from .api.library import router as library_router
 from .api.lyrics import router as lyrics_router
+from .api.me import router as me_router
+from .api.playlists import router as playlists_router
 from .auth.routes import build_oauth
 from .auth.routes import router as auth_router
 from .config import Settings, get_settings
 from .db import make_engine, make_session_factory
 from .downloader.backend import DownloaderBackend, YtDlpBackend
 from .downloader.manager import DownloadManager
+from .library.loudness import LoudnessAnalyzer
 from .library.scanner import LibraryScanner
+from .library.transcode import Transcoder
 from .lyrics.lrclib import LrcLibClient, LyricsProvider
 from .lyrics.service import LyricsService
 
@@ -39,12 +44,24 @@ def create_app(
     lyrics = LyricsService(
         session_factory, settings, lyrics_provider or LrcLibClient(settings.lrclib_url)
     )
+    loudness = LoudnessAnalyzer(session_factory, settings.music_dir)
+    transcoder = Transcoder(settings.transcode_dir, settings.transcode_cache_mb)
+
+    def after_download(track_id: int) -> None:
+        if settings.loudness_analyze_after_download:
+            try:
+                loudness.analyze_track(track_id)
+            except Exception:
+                log.warning("Analisi del volume fallita per %s", track_id, exc_info=True)
+        if settings.lyrics_fetch_after_download:
+            lyrics.fetch_for_track(track_id)
+
     downloads = DownloadManager(
         session_factory,
         settings,
         scanner,
         downloader or YtDlpBackend(settings),
-        on_imported=lyrics.fetch_for_track if settings.lyrics_fetch_after_download else None,
+        on_imported=after_download,
     )
 
     @asynccontextmanager
@@ -63,6 +80,8 @@ def create_app(
     app.state.scanner = scanner
     app.state.downloads = downloads
     app.state.lyrics = lyrics
+    app.state.loudness = loudness
+    app.state.transcoder = transcoder
     app.state.oauth = build_oauth(settings)
 
     app.add_middleware(
@@ -78,6 +97,8 @@ def create_app(
     app.include_router(library_router)
     app.include_router(downloads_router)
     app.include_router(lyrics_router)
+    app.include_router(me_router)
+    app.include_router(playlists_router)
 
     @app.get("/api/health", tags=["system"])
     def health():
@@ -92,6 +113,9 @@ def create_app(
 def _mount_frontend(app: FastAPI, dist: Path) -> None:
     """Serve la SPA compilata; le rotte sconosciute ricadono su index.html."""
     index = dist / "index.html"
+    mimetypes.add_type("application/manifest+json", ".webmanifest")
+    # file che devono aggiornarsi subito (il service worker e il manifest della PWA)
+    no_cache = {"sw.js", "manifest.webmanifest"}
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa(full_path: str):
@@ -99,5 +123,6 @@ def _mount_frontend(app: FastAPI, dist: Path) -> None:
             raise HTTPException(404)
         candidate = (dist / full_path).resolve()
         if full_path and candidate.is_relative_to(dist) and candidate.is_file():
-            return FileResponse(candidate)
+            headers = {"Cache-Control": "no-cache"} if full_path in no_cache else None
+            return FileResponse(candidate, headers=headers)
         return FileResponse(index, headers={"Cache-Control": "no-cache"})

@@ -6,14 +6,23 @@ import type {
   AuthConfig,
   DownloadItem,
   DownloadJob,
+  HistoryItem,
+  LibraryIds,
   LibraryStatus,
   LookupEntry,
   Lyrics,
   LyricsBulkStatus,
   LyricsCandidate,
   Page,
+  Playlist,
+  PlaylistDetail,
+  SavedPlayerState,
+  SmartRules,
+  Stats,
   SearchResult,
   Track,
+  TrackEdit,
+  AlbumEdit,
   User,
 } from "./types";
 
@@ -111,5 +120,97 @@ export const api = {
   fetchMissingLyrics: () =>
     request<{ started: boolean }>("/api/lyrics/fetch-missing", { method: "POST" }),
 
+  // --- dati personali
+  libraryIds: () => request<LibraryIds>("/api/me/library"),
+  likes: () => request<Track[]>("/api/me/likes"),
+  setLike: (trackId: number, on: boolean) =>
+    request<void>(`/api/me/likes/${trackId}`, { method: on ? "PUT" : "DELETE" }),
+  savedAlbums: () => request<Album[]>("/api/me/albums"),
+  setSavedAlbum: (albumId: number, on: boolean) =>
+    request<void>(`/api/me/albums/${albumId}`, { method: on ? "PUT" : "DELETE" }),
+  followedArtists: () => request<Artist[]>("/api/me/artists"),
+  setFollowed: (artistId: number, on: boolean) =>
+    request<void>(`/api/me/artists/${artistId}`, { method: on ? "PUT" : "DELETE" }),
+  recordPlay: (trackId: number) =>
+    request<void>("/api/me/history", {
+      method: "POST",
+      body: JSON.stringify({ track_id: trackId }),
+    }),
+  history: (limit = 50) => request<HistoryItem[]>(`/api/me/history?limit=${limit}`),
+  recentAlbums: () => request<Album[]>("/api/me/recent"),
+  stats: (days: number) => request<Stats>(`/api/me/stats?days=${days}`),
+  playerState: () => request<SavedPlayerState>("/api/me/player"),
+  savePlayerState: (
+    state: { track_ids: number[]; index: number; position: number },
+    keepalive = false,
+  ) =>
+    request<void>("/api/me/player", {
+      method: "PUT",
+      body: JSON.stringify(state),
+      keepalive,
+    }),
+
+  // --- playlist
+  playlists: () => request<Playlist[]>("/api/playlists"),
+  playlist: (id: number) => request<PlaylistDetail>(`/api/playlists/${id}`),
+  createPlaylist: (body: {
+    name: string;
+    description?: string;
+    rules?: SmartRules | null;
+    track_ids?: number[];
+  }) => request<PlaylistDetail>("/api/playlists", { method: "POST", body: JSON.stringify(body) }),
+  updatePlaylist: (
+    id: number,
+    body: { name?: string; description?: string; rules?: SmartRules },
+  ) =>
+    request<PlaylistDetail>(`/api/playlists/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  deletePlaylist: (id: number) => request<void>(`/api/playlists/${id}`, { method: "DELETE" }),
+  addToPlaylist: (id: number, trackIds: number[]) =>
+    request<PlaylistDetail>(`/api/playlists/${id}/tracks`, {
+      method: "POST",
+      body: JSON.stringify({ track_ids: trackIds }),
+    }),
+  removeFromPlaylist: (id: number, entryId: number) =>
+    request<PlaylistDetail>(`/api/playlists/${id}/entries/${entryId}`, { method: "DELETE" }),
+  movePlaylistEntry: (id: number, entryId: number, to: number) =>
+    request<PlaylistDetail>(`/api/playlists/${id}/entries/${entryId}/move`, {
+      method: "POST",
+      body: JSON.stringify({ to }),
+    }),
+  importPlaylist: (content: string, name?: string) =>
+    request<{ playlist: Playlist; matched: number; unmatched: string[] }>(
+      "/api/playlists/import",
+      { method: "POST", body: JSON.stringify({ content, name }) },
+    ),
+
   scan: () => request<{ started: boolean }>("/api/library/scan", { method: "POST" }),
+  analyzeLoudness: () =>
+    request<{ started: boolean }>("/api/library/loudness", { method: "POST" }),
+
+  editTrack: (id: number, changes: TrackEdit) =>
+    request<Track>(`/api/tracks/${id}`, { method: "PATCH", body: JSON.stringify(changes) }),
+  editAlbum: (id: number, changes: AlbumEdit) =>
+    request<{ album_id: number }>(`/api/albums/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(changes),
+    }),
+  replaceCover: (id: number, file: Blob) =>
+    request<{ cover_url: string; embedded: number }>(`/api/albums/${id}/cover`, {
+      method: "PUT",
+      body: file,
+      headers: { "Content-Type": file.type || "application/octet-stream" },
+    }),
+
+  radio: (
+    seed: { track_id?: number; artist_id?: number; genre?: string },
+    opts: { limit?: number; exclude?: number[] } = {},
+  ) => {
+    const params: Record<string, string | number> = { limit: opts.limit ?? 50 };
+    for (const [k, v] of Object.entries(seed)) if (v != null) params[k] = v;
+    if (opts.exclude?.length) params.exclude = opts.exclude.slice(-300).join(",");
+    return request<Track[]>(`/api/radio?${qs(params)}`);
+  },
 };

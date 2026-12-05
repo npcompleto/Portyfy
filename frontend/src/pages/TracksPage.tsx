@@ -32,10 +32,10 @@ export default function TracksPage() {
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4 bg-gradient-to-b from-indigo-900/60 to-transparent px-6 pt-8 pb-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 bg-gradient-to-b from-indigo-900/60 to-transparent px-4 pt-8 pb-6 sm:px-6">
         <div>
           <p className="text-sm font-semibold">Libreria</p>
-          <h1 className="text-5xl font-black">Tutti i brani</h1>
+          <h1 className="text-3xl font-black sm:text-5xl">Tutti i brani</h1>
           <p className="mt-2 text-sm text-muted">{plural(total, "brano", "brani")}</p>
         </div>
         <SortSelect value={sort} onChange={setSort} options={sorts} />

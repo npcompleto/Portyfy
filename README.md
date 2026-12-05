@@ -3,9 +3,9 @@
 Web app musicale self-hosted in stile Spotify, pensata per la famiglia: ognuno accede con il
 proprio account **Kanidm**, la musica resta sul tuo server.
 
-Stato: **Fasi 0–4** della [roadmap](ROADMAP.md): libreria, player, coda, ricerca,
-autenticazione simulata e Kanidm, download da YouTube in MP3, testi sincronizzati.
-In arrivo: playlist e preferiti per utente.
+Stato: **Fasi 0–5** della [roadmap](ROADMAP.md): libreria, player, coda, ricerca,
+autenticazione simulata e Kanidm, download da YouTube in MP3, testi sincronizzati,
+playlist, preferiti, cronologia e ripresa dell'ascolto per ogni utente.
 
 ## Avvio rapido (Docker)
 
@@ -61,6 +61,24 @@ YouTube cambia spesso: se i download smettono di funzionare aggiorna yt-dlp rico
 l'immagine (`docker compose build --pull && docker compose up -d`). Usa la funzione solo per
 contenuti che hai il diritto di scaricare.
 
+## Spazio personale
+
+Ogni membro della famiglia ha i propri dati, invisibili agli altri:
+
+- **Brani che ti piacciono** (cuore accanto ai brani e nel player), **album salvati** e
+  **artisti seguiti**, mostrati nella home;
+- **playlist**: create dalla sidebar (+), riempite con il pulsante ⊕ accanto ai brani o
+  dall'intestazione di un album, riordinabili trascinando le righe, con copertina a mosaico;
+- **playlist intelligenti** che si aggiornano da sole in base a regole (titolo, artista,
+  album, genere, anno, data di aggiunta, numero di ascolti, ultimo ascolto, "mi piace"),
+  con modelli pronti come "I più ascoltati", "Da scoprire" e "Riscoperte";
+- **import/export M3U** (percorsi relativi alla cartella musicale; all'import i brani sono
+  abbinati per percorso o per "Artista - Titolo");
+- **cronologia** degli ascolti (un ascolto conta dopo 30 secondi o metà brano) con
+  statistiche su 7 giorni, 30 giorni o un anno;
+- **ripresa dell'ascolto**: coda e posizione vengono salvate sul server, quindi riaprendo
+  Portyfy (anche da un altro dispositivo) si riparte da dove ci si era fermati.
+
 ## Testi delle canzoni
 
 Il pulsante **Testo** (microfono) nella barra del player apre la vista testi del brano in
@@ -80,6 +98,49 @@ riga durante l'ascolto).
 Il testo viene cercato automaticamente a fine download; gli amministratori possono recuperare
 in blocco i testi mancanti di tutta la libreria ("Recupera testi mancanti"). Con
 `PORTYFY_LYRICS_SAVE_FILES=true` i testi scelti vengono salvati anche come file `.lrc`.
+
+## Player e impostazioni
+
+Dal pulsante **Impostazioni** (cursori) nella barra del player:
+
+- **Crossfade** da 0 a 12 secondi e **precaricamento** del brano successivo, per ridurre le
+  pause tra un brano e l'altro (non è un gapless perfetto: dipende anche dal formato, ad
+  esempio l'MP3 aggiunge qualche millisecondo di silenzio).
+- **Normalizzazione del volume (ReplayGain)** per brano o per album, con preamplificazione.
+  Si usano i tag ReplayGain dei file (ID3, Vorbis/FLAC, Opus R128, MP4); per i brani che non
+  li hanno gli amministratori possono avviare **"Analizza volume"**: ffmpeg misura la loudness
+  (EBU R128) di ogni brano. I nuovi download vengono analizzati automaticamente.
+- **Equalizzatore** a 10 bande con preset (Rock, Pop, Jazz, Voce, Bassi…).
+- **Qualità dello streaming**: originale, normale (MP3 160 kbps) o bassa (96 kbps), utile su
+  rete mobile. La transcodifica avviene sul server con ffmpeg e viene messa in cache
+  (`PORTYFY_TRANSCODE_CACHE_MB`, 1 GB di default); i file già leggeri sono inviati così come
+  sono.
+- **Radio automatica**: quando la coda finisce continua con brani simili (stesso artista,
+  genere o periodo). Una radio si avvia anche dal menu **⋯** di un brano, dalla pagina di un
+  album o di un artista.
+- **Tema** scuro, chiaro o come il sistema, e **colori dinamici** presi dalle copertine.
+
+Le impostazioni sono salvate nel browser (ogni dispositivo ha le sue). Con <kbd>?</kbd> si
+apre l'elenco delle **scorciatoie da tastiera**: spazio, frecce per seek e volume, Maiusc +
+frecce per cambiare brano, `L` mi piace, `Q` coda, `T` testo, `/` cerca…
+
+Equalizzatore, crossfade e normalizzazione usano la Web Audio API: l'audio deve arrivare
+dallo stesso indirizzo dell'app (è così sia con Docker sia con il server di sviluppo Vite).
+
+### Smartphone e PWA
+
+Su schermi piccoli l'interfaccia passa a una barra di navigazione in basso, un mini player e
+una schermata "In riproduzione" a tutto schermo. Portyfy è una **PWA**: dal browser si può
+installare come app ("Aggiungi a schermata Home"). L'installazione richiede HTTPS, come già
+il login con Kanidm.
+
+### Modifica dei metadati
+
+Gli amministratori possono correggere titolo, artista, album, numero di traccia, anno e
+genere di un brano (menu **⋯** → "Modifica informazioni") o di un intero album (matita nella
+pagina dell'album, dove si può anche cambiare la copertina). Le modifiche vengono **scritte
+nei tag dei file** (MP3, FLAC, OGG, M4A…), quindi restano anche fuori da Portyfy; la
+copertina viene incorporata in MP3, FLAC e M4A.
 
 ## Autenticazione
 
@@ -130,9 +191,12 @@ backend/app/
   library/    scansione incrementale della cartella musica, copertine
   downloader/ yt-dlp, pulizia metadati, tag ID3, coda dei download
   lyrics/     formato LRC, testi da file/tag, client LRCLIB, cache e priorità
-  api/        API REST: brani, album, artisti, ricerca, streaming (HTTP Range), download
+  playlists/  regole delle playlist intelligenti, import/export M3U
+  api/        API REST: libreria, streaming (HTTP Range), download, testi, playlist,
+              dati personali (/api/me)
 frontend/src/
   components/ player, coda, sidebar, liste brani, card
-  pages/      home, cerca, brani, album, artisti, testi, scarica, login
+  pages/      home, cerca, brani, album, artisti, playlist, preferiti, cronologia,
+              testi, scarica, login
   lib/        client API, store del player (zustand)
 ```
