@@ -16,6 +16,31 @@ export interface Track {
   genre: string | null;
   cover_url: string | null;
   stream_url: string;
+  bitrate?: number | null;
+  gain?: {
+    track_gain: number | null;
+    track_peak: number | null;
+    album_gain: number | null;
+    album_peak: number | null;
+  } | null;
+}
+
+export interface TrackEdit {
+  title?: string;
+  artist?: string;
+  album_artist?: string;
+  album?: string;
+  track_no?: number | null;
+  disc_no?: number | null;
+  year?: number | null;
+  genre?: string | null;
+}
+
+export interface AlbumEdit {
+  title?: string;
+  artist?: string;
+  year?: number | null;
+  genre?: string | null;
 }
 
 export interface Album {
@@ -81,6 +106,15 @@ export interface LibraryStatus {
     errors: string[];
     seconds: number;
   } | null;
+  loudness: {
+    running: boolean;
+    total: number;
+    done: number;
+    analyzed: number;
+    failed: number;
+    finished_at: string | null;
+  };
+  loudness_missing: number;
 }
 
 export interface MetadataSuggestion {

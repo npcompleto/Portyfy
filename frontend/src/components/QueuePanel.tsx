@@ -29,7 +29,7 @@ export default function QueuePanel() {
   const upcoming = queue.map((t, i) => ({ t, i })).slice(index + 1);
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col rounded-lg bg-bg">
+    <aside className="fixed inset-0 z-50 flex flex-col bg-bg md:static md:z-auto md:w-80 md:shrink-0 md:rounded-lg">
       <div className="flex items-center justify-between p-4">
         <h2 className="font-bold">Coda</h2>
         <button type="button" aria-label="Chiudi coda" onClick={toggleQueue}>

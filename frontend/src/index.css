@@ -10,6 +10,31 @@
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
+/* Tema chiaro: si invertono bianco e nero e le superfici (le utility di Tailwind
+   leggono queste variabili). Un elemento con data-theme="dark" resta scuro. */
+[data-theme="light"] {
+  --color-white: #121212;
+  --color-black: #e4e4e4;
+  --color-bg: #ffffff;
+  --color-surface: #f4f4f4;
+  --color-elevated: #f3f3f3;
+  --color-muted: #5f5f5f;
+  --color-accent: #15893d;
+  --color-accent-strong: #1aa34a;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --color-white: #fff;
+  --color-black: #000;
+  --color-bg: #121212;
+  --color-surface: #181818;
+  --color-elevated: #242424;
+  --color-muted: #a7a7a7;
+  --color-accent: #1ed760;
+  --color-accent-strong: #3be477;
+  color-scheme: dark;
+}
+
 html,
 body,
 #root {
@@ -25,7 +50,7 @@ body {
   width: 12px;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgb(255 255 255 / 0.2);
+  background: color-mix(in srgb, var(--color-white) 20%, transparent);
   border: 3px solid transparent;
   background-clip: content-box;
   border-radius: 999px;
@@ -36,8 +61,8 @@ input[type="range"].slider {
   @apply h-1 w-full cursor-pointer appearance-none rounded-full;
   background: linear-gradient(
     to right,
-    var(--fill-color, white) var(--fill, 0%),
-    rgb(255 255 255 / 0.3) var(--fill, 0%)
+    var(--fill-color, var(--color-white)) var(--fill, 0%),
+    color-mix(in srgb, var(--color-white) 30%, transparent) var(--fill, 0%)
   );
 }
 input[type="range"].slider:hover {
@@ -51,4 +76,19 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 }
 input[type="range"].slider::-moz-range-thumb {
   @apply h-3 w-3 rounded-full border-0 bg-white;
+}
+
+/* Bande dell'equalizzatore: cursori verticali */
+input[type="range"].eq-band {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 1.25rem;
+}
+
+/* Su mobile niente evidenziazione al tocco e niente rimbalzo della pagina */
+@media (max-width: 767px) {
+  body {
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
 }

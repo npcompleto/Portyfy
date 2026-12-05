@@ -1,34 +1,40 @@
 import {
+  ChevronDown,
   ListMusic,
   MicVocal,
   Pause,
   Play,
+  Radio,
   Repeat,
   Repeat1,
   Shuffle,
   SkipBack,
   SkipForward,
+  SlidersHorizontal,
   Volume1,
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { api } from "../lib/api";
-import { registerAudio } from "../lib/audio";
+import { useCoverColor } from "../lib/colors";
+import { engine } from "../lib/engine";
 import { formatTime } from "../lib/format";
+import { usePlayback } from "../lib/playback";
 import { currentTrack, usePlayer } from "../lib/player";
+import { startRadio } from "../lib/radio";
+import AudioSettings from "./AudioSettings";
 import Cover from "./Cover";
 import HeartButton from "./personal/HeartButton";
 
-function Slider({
+export function Slider({
   value,
   max,
   onChange,
   onCommit,
   label,
   step = 1,
+  className = "",
 }: {
   value: number;
   max: number;
@@ -36,12 +42,13 @@ function Slider({
   onCommit?: () => void;
   label: string;
   step?: number;
+  className?: string;
 }) {
   const fill = max > 0 ? (value / max) * 100 : 0;
   return (
     <input
       type="range"
-      className="slider"
+      className={`slider ${className}`}
       aria-label={label}
       min={0}
       max={max || 0}
@@ -55,294 +62,332 @@ function Slider({
   );
 }
 
-export default function PlayerBar() {
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const loaded = useRef<{ id: number | null; token: number }>({ id: null, token: -1 });
-  // ascolto effettivo del brano corrente (esclude i salti): registrato dopo 30 s o metà brano
-  const played = useRef({ key: "", seconds: 0, last: 0, sent: false });
-  const track = usePlayer(currentTrack);
-  const {
-    isPlaying,
-    restartToken,
-    shuffle,
-    repeat,
-    volume,
-    muted,
-    showQueue,
-    setPlaying,
-    togglePlay,
-    next,
-    prev,
-    toggleShuffle,
-    cycleRepeat,
-    setVolume,
-    toggleMute,
-    toggleQueue,
-  } = usePlayer();
+const iconBtn = "text-muted transition hover:text-white disabled:opacity-40";
 
-  const navigate = useNavigate();
-  const qc = useQueryClient();
-  const onLyrics = useLocation().pathname === "/lyrics";
-  const [time, setTime] = useState(0);
-  const [duration, setDuration] = useState(0);
+/** Barra di avanzamento con trascinamento (il seek avviene al rilascio). */
+function Progress({ className = "" }: { className?: string }) {
+  const { time, duration } = usePlayback();
   const [seek, setSeek] = useState<number | null>(null);
+  const shown = seek ?? time;
+  return (
+    <div className={`flex w-full items-center gap-2 text-xs text-muted tabular-nums ${className}`}>
+      <span className="w-10 text-right">{formatTime(shown)}</span>
+      <Slider
+        label="Avanzamento"
+        value={shown}
+        max={duration}
+        onChange={setSeek}
+        onCommit={() => {
+          if (seek != null) engine.seek(seek);
+          setSeek(null);
+        }}
+      />
+      <span className="w-10">{formatTime(duration)}</span>
+    </div>
+  );
+}
 
-  useEffect(() => {
-    registerAudio(audioRef.current);
-    return () => registerAudio(null);
-  }, []);
-
-  // cambio brano o richiesta di ripartire da capo
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (!track) {
-      loaded.current.id = null;
-      audio.removeAttribute("src");
-      audio.load();
-      setTime(0);
-      setDuration(0);
-      return;
-    }
-    const resume = usePlayer.getState().resumePosition;
-    if (loaded.current.id !== track.id) {
-      loaded.current.id = track.id;
-      audio.src = track.stream_url;
-      setTime(resume ?? 0);
-      setDuration(track.duration);
-      if (resume) {
-        audio.addEventListener("loadedmetadata", () => (audio.currentTime = resume), {
-          once: true,
-        });
-      }
-    } else if (loaded.current.token !== restartToken) {
-      audio.currentTime = resume ?? 0;
-    }
-    if (resume != null) usePlayer.setState({ resumePosition: null });
-    played.current = { key: `${track.id}:${restartToken}`, seconds: 0, last: resume ?? 0, sent: false };
-    loaded.current.token = restartToken;
-    if (usePlayer.getState().isPlaying) audio.play().catch(() => setPlaying(false));
-  }, [track, restartToken, setPlaying]);
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio || !audio.src) return;
-    if (isPlaying && audio.paused) audio.play().catch(() => setPlaying(false));
-    if (!isPlaying && !audio.paused) audio.pause();
-  }, [isPlaying, setPlaying]);
-
-  useEffect(() => {
-    if (audioRef.current) audioRef.current.volume = muted ? 0 : volume;
-  }, [volume, muted]);
-
-  // Media Session: tasti multimediali, cuffie, schermata di blocco
-  useEffect(() => {
-    if (!("mediaSession" in navigator) || !track) return;
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: track.title,
-      artist: track.artist.name,
-      album: track.album.name,
-      artwork: track.cover_url
-        ? [{ src: new URL(track.cover_url, location.origin).href, sizes: "600x600", type: "image/jpeg" }]
-        : [],
-    });
-    document.title = `${track.title} • ${track.artist.name}`;
-  }, [track]);
-
-  useEffect(() => {
-    if (!("mediaSession" in navigator)) return;
-    const ms = navigator.mediaSession;
-    const audio = () => audioRef.current;
-    ms.setActionHandler("play", () => setPlaying(true));
-    ms.setActionHandler("pause", () => setPlaying(false));
-    ms.setActionHandler("nexttrack", () => next());
-    ms.setActionHandler("previoustrack", () => prev(audio()?.currentTime ?? 0));
-    ms.setActionHandler("seekto", (d) => {
-      const a = audio();
-      if (a && d.seekTime != null) a.currentTime = d.seekTime;
-    });
-  }, [next, prev, setPlaying]);
-
-  // barra spaziatrice = play/pausa (fuori dai campi di testo)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement;
-      if (e.code !== "Space" || el.closest("input, textarea, button, [contenteditable]")) return;
-      e.preventDefault();
-      togglePlay();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [togglePlay]);
-
-  const commitSeek = () => {
-    if (seek != null && audioRef.current) audioRef.current.currentTime = seek;
-    setSeek(null);
-  };
-
-  const shownTime = seek ?? time;
-  const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
+function Controls({ size = "md" }: { size?: "md" | "lg" }) {
+  const track = usePlayer(currentTrack);
+  const { isPlaying, shuffle, repeat, togglePlay, next, prev, toggleShuffle, cycleRepeat } =
+    usePlayer();
   const RepeatIcon = repeat === "one" ? Repeat1 : Repeat;
-  const iconBtn = "text-muted transition hover:text-white disabled:opacity-40";
+  const lg = size === "lg";
+  const small = lg ? "h-6 w-6" : "h-4 w-4";
+  const skip = lg ? "h-8 w-8" : "h-5 w-5";
+  return (
+    <div className={`flex items-center ${lg ? "w-full justify-between" : "gap-5"}`}>
+      <button
+        type="button"
+        onClick={toggleShuffle}
+        aria-label="Riproduzione casuale"
+        aria-pressed={shuffle}
+        className={shuffle ? "text-accent" : iconBtn}
+      >
+        <Shuffle className={small} />
+      </button>
+      <button
+        type="button"
+        onClick={() => prev(engine.currentTime)}
+        disabled={!track}
+        aria-label="Precedente"
+        className={iconBtn}
+      >
+        <SkipBack className={skip} fill="currentColor" />
+      </button>
+      <button
+        type="button"
+        onClick={togglePlay}
+        disabled={!track}
+        aria-label={isPlaying ? "Pausa" : "Riproduci"}
+        className={`grid place-items-center rounded-full bg-white text-black transition hover:scale-105 disabled:opacity-40 ${
+          lg ? "h-16 w-16" : "h-8 w-8"
+        }`}
+      >
+        {isPlaying ? (
+          <Pause className={lg ? "h-7 w-7" : "h-4 w-4"} fill="currentColor" />
+        ) : (
+          <Play className={`${lg ? "h-7 w-7" : "h-4 w-4"} translate-x-px`} fill="currentColor" />
+        )}
+      </button>
+      <button
+        type="button"
+        onClick={() => next()}
+        disabled={!track}
+        aria-label="Successivo"
+        className={iconBtn}
+      >
+        <SkipForward className={skip} fill="currentColor" />
+      </button>
+      <button
+        type="button"
+        onClick={cycleRepeat}
+        aria-label={`Ripeti: ${repeat === "off" ? "disattivato" : repeat === "all" ? "tutto" : "brano"}`}
+        className={repeat !== "off" ? "text-accent" : iconBtn}
+      >
+        <RepeatIcon className={small} />
+      </button>
+    </div>
+  );
+}
+
+function LyricsButton({ className = "h-4 w-4" }: { className?: string }) {
+  const navigate = useNavigate();
+  const onLyrics = useLocation().pathname === "/lyrics";
+  return (
+    <button
+      type="button"
+      onClick={() => (onLyrics ? navigate(-1) : navigate("/lyrics"))}
+      aria-label="Testo"
+      aria-pressed={onLyrics}
+      className={onLyrics ? "text-accent" : iconBtn}
+    >
+      <MicVocal className={className} />
+    </button>
+  );
+}
+
+function QueueButton({ className = "h-4 w-4" }: { className?: string }) {
+  const showQueue = usePlayer((s) => s.showQueue);
+  const toggleQueue = usePlayer((s) => s.toggleQueue);
+  return (
+    <button
+      type="button"
+      onClick={toggleQueue}
+      aria-label="Coda"
+      aria-pressed={showQueue}
+      className={showQueue ? "text-accent" : iconBtn}
+    >
+      <ListMusic className={className} />
+    </button>
+  );
+}
+
+function VolumeControl() {
+  const { volume, muted, setVolume, toggleMute } = usePlayer();
+  const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
+  return (
+    <>
+      <button type="button" onClick={toggleMute} aria-label="Muto" className={iconBtn}>
+        <VolumeIcon className="h-4 w-4" />
+      </button>
+      <div className="w-24">
+        <Slider
+          label="Volume"
+          value={muted ? 0 : volume}
+          max={1}
+          step={0.01}
+          onChange={setVolume}
+        />
+      </div>
+    </>
+  );
+}
+
+/** Schermata intera "In riproduzione" (mobile). */
+function NowPlaying({ onClose }: { onClose: () => void }) {
+  const track = usePlayer(currentTrack);
+  const color = useCoverColor(track?.cover_url ?? null);
+  const [settings, setSettings] = useState(false);
+  const location = useLocation();
+  const [opened] = useState(location.key);
+  // si chiude navigando (es. verso testo, album o artista)
+  useEffect(() => {
+    if (location.key !== opened) onClose();
+  }, [location.key, opened, onClose]);
+  if (!track) return null;
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="In riproduzione"
+      className="fixed inset-0 z-40 flex flex-col bg-bg px-6 pt-4 pb-8"
+      style={{ background: `linear-gradient(to bottom, ${color} 0%, var(--color-bg) 85%)` }}
+    >
+      <div className="flex items-center justify-between">
+        <button type="button" aria-label="Riduci" onClick={onClose} className={iconBtn}>
+          <ChevronDown className="h-7 w-7" />
+        </button>
+        <span className="truncate px-4 text-xs font-semibold tracking-wider uppercase">
+          {track.album.name}
+        </span>
+        <button
+          type="button"
+          aria-label="Impostazioni audio"
+          onClick={() => setSettings(true)}
+          className={iconBtn}
+        >
+          <SlidersHorizontal className="h-5 w-5" />
+        </button>
+      </div>
+      <div className="grid min-h-0 flex-1 place-items-center py-6">
+        <Cover
+          src={track.cover_url}
+          alt={track.album.name}
+          className="max-h-full w-full max-w-sm shadow-2xl"
+        />
+      </div>
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <Link
+            to={`/albums/${track.album.id}`}
+            className="block truncate text-2xl font-bold hover:underline"
+          >
+            {track.title}
+          </Link>
+          <Link
+            to={`/artists/${track.artist.id}`}
+            className="block truncate text-muted hover:underline"
+          >
+            {track.artist.name}
+          </Link>
+        </div>
+        <HeartButton kind="tracks" id={track.id} name={track.title} className="shrink-0" />
+      </div>
+      <Progress className="mt-4" />
+      <div className="mt-4">
+        <Controls size="lg" />
+      </div>
+      <div className="mt-6 flex items-center justify-between">
+        <LyricsButton className="h-5 w-5" />
+        <button
+          type="button"
+          aria-label="Avvia radio dal brano"
+          onClick={() => startRadio({ track_id: track.id })}
+          className={iconBtn}
+        >
+          <Radio className="h-5 w-5" />
+        </button>
+        <QueueButton className="h-5 w-5" />
+      </div>
+      {settings && <AudioSettings onClose={() => setSettings(false)} />}
+    </div>
+  );
+}
+
+export default function PlayerBar() {
+  const track = usePlayer(currentTrack);
+  const isPlaying = usePlayer((s) => s.isPlaying);
+  const togglePlay = usePlayer((s) => s.togglePlay);
+  const { time, duration } = usePlayback();
+  const [settings, setSettings] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
   return (
-    <footer className="grid h-20 grid-cols-[1fr_2fr_1fr] items-center gap-4 px-2">
-      <audio
-        ref={audioRef}
-        preload="auto"
-        onTimeUpdate={(e) => {
-          const now = e.currentTarget.currentTime;
-          setTime(now);
-          const p = played.current;
-          const delta = now - p.last;
-          if (delta > 0 && delta < 2) p.seconds += delta;
-          p.last = now;
-          const d = e.currentTarget.duration;
-          const threshold = Math.min(30, Number.isFinite(d) ? d / 2 : 30);
-          if (!p.sent && track && p.seconds >= threshold) {
-            p.sent = true;
-            api
-              .recordPlay(track.id)
-              .then(() => {
-                for (const key of ["history", "stats", "recent-albums", "playlist"]) {
-                  qc.invalidateQueries({ queryKey: [key] });
-                }
-              })
-              .catch(() => {});
-          }
-        }}
-        onDurationChange={(e) => {
-          const d = e.currentTarget.duration;
-          if (Number.isFinite(d)) setDuration(d);
-        }}
-        onPlay={() => setPlaying(true)}
-        onPause={(e) => {
-          if (!e.currentTarget.ended) setPlaying(false);
-        }}
-        onEnded={() => next(true)}
-      />
-
-      <div className="flex min-w-0 items-center gap-3">
-        {track && (
-          <>
-            <Link to={`/albums/${track.album.id}`} className="shrink-0">
-              <Cover src={track.cover_url} alt={track.album.name} className="h-14 w-14" />
-            </Link>
-            <div className="min-w-0">
-              <Link
-                to={`/albums/${track.album.id}`}
-                className="block truncate text-sm font-semibold hover:underline"
-              >
-                {track.title}
+    <>
+      {/* desktop */}
+      <footer className="hidden h-20 grid-cols-[1fr_2fr_1fr] items-center gap-4 px-2 md:grid">
+        <div className="flex min-w-0 items-center gap-3">
+          {track && (
+            <>
+              <Link to={`/albums/${track.album.id}`} className="shrink-0">
+                <Cover src={track.cover_url} alt={track.album.name} className="h-14 w-14" />
               </Link>
-              <Link
-                to={`/artists/${track.artist.id}`}
-                className="block truncate text-xs text-muted hover:text-white hover:underline"
-              >
-                {track.artist.name}
-              </Link>
-            </div>
-            <HeartButton kind="tracks" id={track.id} name={track.title} className="ml-2 shrink-0" />
-          </>
-        )}
-      </div>
+              <div className="min-w-0">
+                <Link
+                  to={`/albums/${track.album.id}`}
+                  className="block truncate text-sm font-semibold hover:underline"
+                >
+                  {track.title}
+                </Link>
+                <Link
+                  to={`/artists/${track.artist.id}`}
+                  className="block truncate text-xs text-muted hover:text-white hover:underline"
+                >
+                  {track.artist.name}
+                </Link>
+              </div>
+              <HeartButton
+                kind="tracks"
+                id={track.id}
+                name={track.title}
+                className="ml-2 shrink-0"
+              />
+            </>
+          )}
+        </div>
 
-      <div className="flex flex-col items-center gap-1">
-        <div className="flex items-center gap-5">
+        <div className="flex flex-col items-center gap-1">
+          <Controls />
+          <Progress className="max-w-xl" />
+        </div>
+
+        <div className="flex items-center justify-end gap-3">
           <button
             type="button"
-            onClick={toggleShuffle}
-            aria-label="Riproduzione casuale"
-            aria-pressed={shuffle}
-            className={shuffle ? "text-accent" : iconBtn}
-          >
-            <Shuffle className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => prev(audioRef.current?.currentTime ?? 0)}
-            disabled={!track}
-            aria-label="Precedente"
+            onClick={() => setSettings(true)}
+            aria-label="Impostazioni audio"
+            title="Impostazioni audio (equalizzatore, crossfade…)"
             className={iconBtn}
           >
-            <SkipBack className="h-5 w-5" fill="currentColor" />
+            <SlidersHorizontal className="h-4 w-4" />
           </button>
-          <button
-            type="button"
-            onClick={togglePlay}
-            disabled={!track}
-            aria-label={isPlaying ? "Pausa" : "Riproduci"}
-            className="grid h-8 w-8 place-items-center rounded-full bg-white text-black transition hover:scale-105 disabled:opacity-40"
-          >
-            {isPlaying ? (
-              <Pause className="h-4 w-4" fill="currentColor" />
-            ) : (
-              <Play className="h-4 w-4 translate-x-px" fill="currentColor" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => next()}
-            disabled={!track}
-            aria-label="Successivo"
-            className={iconBtn}
-          >
-            <SkipForward className="h-5 w-5" fill="currentColor" />
-          </button>
-          <button
-            type="button"
-            onClick={cycleRepeat}
-            aria-label={`Ripeti: ${repeat === "off" ? "disattivato" : repeat === "all" ? "tutto" : "brano"}`}
-            className={repeat !== "off" ? "text-accent" : iconBtn}
-          >
-            <RepeatIcon className="h-4 w-4" />
-          </button>
+          <LyricsButton />
+          <QueueButton />
+          <VolumeControl />
         </div>
-        <div className="flex w-full max-w-xl items-center gap-2 text-xs text-muted tabular-nums">
-          <span className="w-10 text-right">{formatTime(shownTime)}</span>
-          <Slider
-            label="Avanzamento"
-            value={shownTime}
-            max={duration}
-            onChange={setSeek}
-            onCommit={commitSeek}
-          />
-          <span className="w-10">{formatTime(duration)}</span>
-        </div>
-      </div>
+      </footer>
 
-      <div className="flex items-center justify-end gap-3">
-        <button
-          type="button"
-          onClick={() => (onLyrics ? navigate(-1) : navigate("/lyrics"))}
-          aria-label="Testo"
-          aria-pressed={onLyrics}
-          className={onLyrics ? "text-accent" : iconBtn}
-        >
-          <MicVocal className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={toggleQueue}
-          aria-label="Coda"
-          aria-pressed={showQueue}
-          className={showQueue ? "text-accent" : iconBtn}
-        >
-          <ListMusic className="h-4 w-4" />
-        </button>
-        <button type="button" onClick={toggleMute} aria-label="Muto" className={iconBtn}>
-          <VolumeIcon className="h-4 w-4" />
-        </button>
-        <div className="w-24">
-          <Slider
-            label="Volume"
-            value={muted ? 0 : volume}
-            max={1}
-            step={0.01}
-            onChange={setVolume}
-          />
+      {/* mobile */}
+      {track && (
+        <div className="relative mx-1 overflow-hidden rounded-md bg-elevated md:hidden">
+          <div className="flex items-center gap-3 p-2">
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              aria-label="Apri il player"
+              className="flex min-w-0 flex-1 items-center gap-3 text-left"
+            >
+              <Cover src={track.cover_url} alt="" className="h-10 w-10 shrink-0" />
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold">{track.title}</span>
+                <span className="block truncate text-xs text-muted">{track.artist.name}</span>
+              </span>
+            </button>
+            <HeartButton kind="tracks" id={track.id} name={track.title} className="shrink-0" />
+            <button
+              type="button"
+              onClick={togglePlay}
+              aria-label={isPlaying ? "Pausa" : "Riproduci"}
+              className="grid h-9 w-9 shrink-0 place-items-center"
+            >
+              {isPlaying ? (
+                <Pause className="h-6 w-6" fill="currentColor" />
+              ) : (
+                <Play className="h-6 w-6" fill="currentColor" />
+              )}
+            </button>
+          </div>
+          <div className="absolute inset-x-2 bottom-0 h-0.5 rounded bg-white/20">
+            <div
+              className="h-full rounded bg-white"
+              style={{ width: `${duration > 0 ? (time / duration) * 100 : 0}%` }}
+            />
+          </div>
         </div>
-      </div>
-    </footer>
+      )}
+      {expanded && <NowPlaying onClose={() => setExpanded(false)} />}
+      {settings && <AudioSettings onClose={() => setSettings(false)} />}
+    </>
   );
 }

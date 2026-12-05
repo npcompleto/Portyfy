@@ -23,6 +23,8 @@ interface PlayerState {
   playTracks: (tracks: Track[], startIndex?: number) => void;
   playNext: (track: Track) => void;
   addToQueue: (track: Track) => void;
+  /** accoda più brani senza interrompere l'ascolto (es. radio automatica) */
+  appendTracks: (tracks: Track[]) => void;
   jumpTo: (index: number) => void;
   removeAt: (index: number) => void;
   move: (from: number, to: number) => void;
@@ -98,6 +100,16 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       return {
         queue: [...s.queue, track],
         original: s.original ? [...s.original, track] : null,
+      };
+    }),
+
+  appendTracks: (tracks) =>
+    set((s) => {
+      if (!tracks.length) return {};
+      if (s.index < 0) return { queue: tracks, index: 0, isPlaying: true };
+      return {
+        queue: [...s.queue, ...tracks],
+        original: s.original ? [...s.original, ...tracks] : null,
       };
     }),
 
@@ -190,3 +202,11 @@ export const usePlayer = create<PlayerState>((set, get) => ({
 }));
 
 export const currentTrack = (s: PlayerState): Track | null => s.queue[s.index] ?? null;
+
+/** Brano che partirà alla fine di quello corrente (per precaricamento e crossfade). */
+export const upcomingTrack = (s: PlayerState): Track | null => {
+  if (s.index < 0) return null;
+  if (s.repeat === "one") return s.queue[s.index] ?? null;
+  if (s.index < s.queue.length - 1) return s.queue[s.index + 1];
+  return s.repeat === "all" ? (s.queue[0] ?? null) : null;
+};

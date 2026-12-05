@@ -216,9 +216,9 @@ export default function DownloadsPage() {
 
   return (
     <>
-      <div className="bg-gradient-to-b from-red-900/50 to-transparent px-6 pt-8 pb-6">
+      <div className="bg-gradient-to-b from-red-900/50 to-transparent px-4 pt-8 pb-6 sm:px-6">
         <p className="text-sm font-semibold">Strumenti</p>
-        <h1 className="text-5xl font-black">Scarica da YouTube</h1>
+        <h1 className="text-3xl font-black sm:text-5xl">Scarica da YouTube</h1>
         <p className="mt-3 max-w-2xl text-sm text-muted">
           Incolla il link di un video o di una playlist, oppure cerca per titolo. L'audio viene
           convertito in MP3, con tag e copertina, e aggiunto subito alla libreria. Scarica solo

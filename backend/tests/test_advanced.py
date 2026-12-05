@@ -215,3 +215,28 @@ def test_transcode_stream(lib, tmp_path):
     b = client.get(f"/api/tracks/{light}/stream")
     assert a.content == b.content
     assert client.get(f"/api/tracks/{light}/stream?quality=bad").status_code == 422
+
+
+# --- PWA -----------------------------------------------------------------------------
+
+
+def test_pwa_files_served(settings, lrclib, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<html>app</html>")
+    (dist / "sw.js").write_text("self.addEventListener('fetch', () => {});")
+    (dist / "manifest.webmanifest").write_text('{"name": "Portyfy"}')
+    (dist / "assets" / "app-123.js").write_text("console.log(1)")
+    settings.frontend_dist = dist
+    with TestClient(create_app(settings, lyrics_provider=lrclib)) as client:
+        m = client.get("/manifest.webmanifest")
+        assert m.headers["content-type"].startswith("application/manifest+json")
+        assert m.headers["cache-control"] == "no-cache"
+        assert client.get("/sw.js").headers["cache-control"] == "no-cache"
+        assert "cache-control" not in client.get("/assets/app-123.js").headers
+        assert client.get("/albums/3").text == "<html>app</html>"  # rotte della SPA
+        assert client.get("/api/nope").status_code == 404

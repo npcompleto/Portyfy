@@ -205,7 +205,14 @@ def scan_library(db: Session, music_dir: Path, covers_dir: Path) -> ScanResult:
         try:
             st = file.stat()
             track = existing.get(rel)
-            if track and track.mtime == st.st_mtime and track.size == st.st_size:
+            # bitrate assente = brano importato da una versione precedente: si rilegge
+            # una volta per acquisire bitrate e tag ReplayGain
+            if (
+                track
+                and track.mtime == st.st_mtime
+                and track.size == st.st_size
+                and track.bitrate is not None
+            ):
                 result.unchanged += 1
                 continue
             created = _import(db, cache, file, rel, st, track, covers_dir)

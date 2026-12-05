@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Disc3,
   Download,
@@ -6,14 +6,13 @@ import {
   Home,
   ListMusic,
   Mic2,
-  MicVocal,
-  RefreshCw,
   Plus,
   Search,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { usePlaylists } from "../lib/personal";
+import LibraryTools from "./LibraryTools";
 import { NewPlaylistDialog } from "./personal/PlaylistDialogs";
 import PlaylistCover, { LikedCover } from "./personal/PlaylistCover";
 import { api } from "../lib/api";
@@ -97,22 +96,8 @@ export default function Sidebar({ user }: { user: User }) {
   const status = useQuery({
     queryKey: ["library-status"],
     queryFn: api.libraryStatus,
-    refetchInterval: (q) => (q.state.data?.running ? 1500 : 30_000),
-  });
-  const lyricsStatus = useQuery({
-    queryKey: ["lyrics-status"],
-    queryFn: api.lyricsStatus,
-    enabled: user.is_admin,
-    refetchInterval: (q) => (q.state.data?.running ? 1500 : false),
-  });
-  const fetchLyrics = useMutation({
-    mutationFn: api.fetchMissingLyrics,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["lyrics-status"] }),
-  });
-  const ls = lyricsStatus.data;
-  const scan = useMutation({
-    mutationFn: api.scan,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["library-status"] }),
+    refetchInterval: (q) =>
+      q.state.data?.running || q.state.data?.loudness?.running ? 1500 : 30_000,
   });
 
   // al termine di una scansione ricarica i dati della libreria
@@ -125,7 +110,6 @@ export default function Sidebar({ user }: { user: User }) {
     wasRunning.current = running;
   }, [running, qc]);
 
-  const s = status.data;
   return (
     <aside className="flex min-h-0 w-20 shrink-0 flex-col gap-2 lg:w-72">
       <nav className="rounded-lg bg-bg p-3">
@@ -179,53 +163,8 @@ export default function Sidebar({ user }: { user: User }) {
           ))}
         </div>
         {creating && <NewPlaylistDialog onClose={() => setCreating(false)} />}
-        <div className="hidden space-y-2 border-t border-white/10 px-3 pt-3 text-xs text-muted lg:block">
-          {s && (
-            <p>
-              {plural(s.tracks, "brano", "brani")} · {plural(s.albums, "album", "album")} ·{" "}
-              {plural(s.artists, "artista", "artisti")}
-            </p>
-          )}
-          {user.is_admin && (
-            <button
-              type="button"
-              onClick={() => scan.mutate()}
-              disabled={running || scan.isPending}
-              className="flex items-center gap-2 rounded-full border border-white/20 px-3 py-1.5 font-semibold text-white transition hover:border-white disabled:opacity-60"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${running ? "animate-spin" : ""}`} />
-              {running ? "Scansione in corso…" : "Aggiorna libreria"}
-            </button>
-          )}
-          {user.is_admin && (
-            <button
-              type="button"
-              onClick={() => fetchLyrics.mutate()}
-              disabled={ls?.running || fetchLyrics.isPending}
-              className="flex items-center gap-2 rounded-full border border-white/20 px-3 py-1.5 font-semibold text-white transition hover:border-white disabled:opacity-60"
-            >
-              <MicVocal className={`h-3.5 w-3.5 ${ls?.running ? "animate-pulse" : ""}`} />
-              {ls?.running ? `Testi: ${ls.done}/${ls.total}…` : "Recupera testi mancanti"}
-            </button>
-          )}
-          {user.is_admin && ls && !ls.running && ls.finished_at && (
-            <p>
-              Testi trovati: {ls.found}/{ls.total}
-              {ls.error && <span className="text-amber-400"> · {ls.error}</span>}
-            </p>
-          )}
-          {user.is_admin && s?.last_result && !running && (
-            <p>
-              Ultima scansione: +{s.last_result.added} / ~{s.last_result.updated} / −
-              {s.last_result.removed} in {s.last_result.seconds}s
-              {s.last_result.errors.length > 0 && (
-                <span title={s.last_result.errors.join("\n")} className="text-amber-400">
-                  {" "}
-                  · {plural(s.last_result.errors.length, "errore", "errori")}
-                </span>
-              )}
-            </p>
-          )}
+        <div className="hidden border-t border-white/10 px-3 pt-3 lg:block">
+          <LibraryTools user={user} />
         </div>
       </nav>
     </aside>

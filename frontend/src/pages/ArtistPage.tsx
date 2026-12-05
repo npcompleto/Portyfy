@@ -7,7 +7,10 @@ import { useLibraryIds, useToggleFavorite } from "../lib/personal";
 import TrackList from "../components/TrackList";
 import { api } from "../lib/api";
 import { plural } from "../lib/format";
+import { useCoverGradient } from "../lib/colors";
 import { usePlayer } from "../lib/player";
+import { startRadio } from "../lib/radio";
+import { Radio } from "lucide-react";
 import { ErrorMessage, Loading, PageSection } from "./common";
 
 export default function ArtistPage() {
@@ -16,6 +19,7 @@ export default function ArtistPage() {
   const playTracks = usePlayer((s) => s.playTracks);
   const { followedArtists } = useLibraryIds();
   const follow = useToggleFavorite("artists");
+  const header = useCoverGradient(q.data?.cover_url);
 
   if (q.isPending) return <Loading />;
   if (q.error) return <ErrorMessage error={q.error} />;
@@ -23,16 +27,16 @@ export default function ArtistPage() {
 
   return (
     <>
-      <div className="flex items-end gap-6 bg-gradient-to-b from-rose-900/50 to-transparent px-6 pt-8 pb-6">
+      <div style={header} className="flex flex-col items-center gap-6 bg-gradient-to-b text-center sm:flex-row sm:items-end sm:text-left from-rose-900/50 to-transparent px-4 pt-8 pb-6 sm:px-6">
         <Cover
           src={artist.cover_url}
           alt={artist.name}
           round
-          className="w-48 shrink-0 shadow-2xl shadow-black/60"
+          className="w-40 shrink-0 shadow-2xl sm:w-48 shadow-black/60"
         />
         <div className="min-w-0">
           <p className="text-sm font-semibold">Artista</p>
-          <h1 className="my-2 line-clamp-2 text-6xl font-black">{artist.name}</h1>
+          <h1 className="my-2 line-clamp-2 text-4xl font-black sm:text-6xl">{artist.name}</h1>
           <p className="text-sm text-muted">
             {plural(artist.albums.length, "album", "album")} ·{" "}
             {plural(artist.tracks.length, "brano", "brani")}
@@ -51,6 +55,14 @@ export default function ArtistPage() {
             className="rounded-full border border-white/40 px-4 py-1.5 text-sm font-bold transition hover:scale-105 hover:border-white"
           >
             {followedArtists.has(artist.id) ? "Segui già" : "Segui"}
+          </button>
+          <button
+            type="button"
+            onClick={() => startRadio({ artist_id: artist.id })}
+            title="Brani dell'artista e di artisti simili"
+            className="flex items-center gap-2 rounded-full border border-white/40 px-4 py-1.5 text-sm font-bold transition hover:scale-105 hover:border-white"
+          >
+            <Radio className="h-4 w-4" /> Radio
           </button>
         </div>
         <h2 className="mb-4 text-2xl font-bold">Brani</h2>

@@ -28,9 +28,9 @@ export default function HistoryPage() {
 
   return (
     <>
-      <div className="bg-gradient-to-b from-orange-800/50 to-transparent px-6 pt-8 pb-6">
+      <div className="bg-gradient-to-b from-orange-800/50 to-transparent px-4 pt-8 pb-6 sm:px-6">
         <p className="text-sm font-semibold">I tuoi ascolti</p>
-        <h1 className="text-5xl font-black">Cronologia e statistiche</h1>
+        <h1 className="text-3xl font-black sm:text-5xl">Cronologia e statistiche</h1>
         <div className="mt-4 flex gap-2" role="group" aria-label="Periodo">
           {PERIODS.map((p) => (
             <button

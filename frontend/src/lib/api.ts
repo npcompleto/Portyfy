@@ -21,6 +21,8 @@ import type {
   Stats,
   SearchResult,
   Track,
+  TrackEdit,
+  AlbumEdit,
   User,
 } from "./types";
 
@@ -185,4 +187,30 @@ export const api = {
     ),
 
   scan: () => request<{ started: boolean }>("/api/library/scan", { method: "POST" }),
+  analyzeLoudness: () =>
+    request<{ started: boolean }>("/api/library/loudness", { method: "POST" }),
+
+  editTrack: (id: number, changes: TrackEdit) =>
+    request<Track>(`/api/tracks/${id}`, { method: "PATCH", body: JSON.stringify(changes) }),
+  editAlbum: (id: number, changes: AlbumEdit) =>
+    request<{ album_id: number }>(`/api/albums/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(changes),
+    }),
+  replaceCover: (id: number, file: Blob) =>
+    request<{ cover_url: string; embedded: number }>(`/api/albums/${id}/cover`, {
+      method: "PUT",
+      body: file,
+      headers: { "Content-Type": file.type || "application/octet-stream" },
+    }),
+
+  radio: (
+    seed: { track_id?: number; artist_id?: number; genre?: string },
+    opts: { limit?: number; exclude?: number[] } = {},
+  ) => {
+    const params: Record<string, string | number> = { limit: opts.limit ?? 50 };
+    for (const [k, v] of Object.entries(seed)) if (v != null) params[k] = v;
+    if (opts.exclude?.length) params.exclude = opts.exclude.slice(-300).join(",");
+    return request<Track[]>(`/api/radio?${qs(params)}`);
+  },
 };

@@ -14,11 +14,11 @@ export default function LikedPage({ user }: { user: User }) {
   const tracks = q.data ?? [];
   return (
     <>
-      <div className="flex items-end gap-6 bg-gradient-to-b from-indigo-800/70 to-transparent px-6 pt-8 pb-6">
-        <LikedCover className="w-48 shrink-0 shadow-2xl shadow-black/60" />
+      <div className="flex flex-col items-center gap-6 bg-gradient-to-b text-center sm:flex-row sm:items-end sm:text-left from-indigo-800/70 to-transparent px-4 pt-8 pb-6 sm:px-6">
+        <LikedCover className="w-40 shrink-0 shadow-2xl sm:w-48 shadow-black/60" />
         <div>
           <p className="text-sm font-semibold">Playlist</p>
-          <h1 className="my-2 text-5xl font-black">Brani che ti piacciono</h1>
+          <h1 className="my-2 text-3xl font-black sm:text-5xl">Brani che ti piacciono</h1>
           <p className="text-sm text-muted">
             {user.display_name} · {plural(tracks.length, "brano", "brani")}
           </p>

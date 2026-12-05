@@ -1,4 +1,5 @@
 import logging
+import mimetypes
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -112,6 +113,9 @@ def create_app(
 def _mount_frontend(app: FastAPI, dist: Path) -> None:
     """Serve la SPA compilata; le rotte sconosciute ricadono su index.html."""
     index = dist / "index.html"
+    mimetypes.add_type("application/manifest+json", ".webmanifest")
+    # file che devono aggiornarsi subito (il service worker e il manifest della PWA)
+    no_cache = {"sw.js", "manifest.webmanifest"}
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa(full_path: str):
@@ -119,5 +123,6 @@ def _mount_frontend(app: FastAPI, dist: Path) -> None:
             raise HTTPException(404)
         candidate = (dist / full_path).resolve()
         if full_path and candidate.is_relative_to(dist) and candidate.is_file():
-            return FileResponse(candidate)
+            headers = {"Cache-Control": "no-cache"} if full_path in no_cache else None
+            return FileResponse(candidate, headers=headers)
         return FileResponse(index, headers={"Cache-Control": "no-cache"})

@@ -1,3 +1,4 @@
+import { useCoverGradient } from "../lib/colors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Minus, Pencil, Plus, RotateCcw, Search, Timer } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -163,8 +164,9 @@ function LyricsBody({ track }: { track: Track }) {
 
 export default function LyricsPage() {
   const track = usePlayer(currentTrack);
+  const bg = useCoverGradient(track?.cover_url, "rgb(0 0 0 / 0.85)");
   return (
-    <div className="min-h-full bg-gradient-to-b from-[#5b3f9e] to-[#2c1e52] text-white">
+    <div data-theme="dark" style={bg} className="min-h-full bg-gradient-to-b from-[#5b3f9e] to-[#2c1e52] text-white">
       {track ? (
         <LyricsBody key={track.id} track={track} />
       ) : (

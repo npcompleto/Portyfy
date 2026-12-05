@@ -99,6 +99,49 @@ Il testo viene cercato automaticamente a fine download; gli amministratori posso
 in blocco i testi mancanti di tutta la libreria ("Recupera testi mancanti"). Con
 `PORTYFY_LYRICS_SAVE_FILES=true` i testi scelti vengono salvati anche come file `.lrc`.
 
+## Player e impostazioni
+
+Dal pulsante **Impostazioni** (cursori) nella barra del player:
+
+- **Crossfade** da 0 a 12 secondi e **precaricamento** del brano successivo, per ridurre le
+  pause tra un brano e l'altro (non è un gapless perfetto: dipende anche dal formato, ad
+  esempio l'MP3 aggiunge qualche millisecondo di silenzio).
+- **Normalizzazione del volume (ReplayGain)** per brano o per album, con preamplificazione.
+  Si usano i tag ReplayGain dei file (ID3, Vorbis/FLAC, Opus R128, MP4); per i brani che non
+  li hanno gli amministratori possono avviare **"Analizza volume"**: ffmpeg misura la loudness
+  (EBU R128) di ogni brano. I nuovi download vengono analizzati automaticamente.
+- **Equalizzatore** a 10 bande con preset (Rock, Pop, Jazz, Voce, Bassi…).
+- **Qualità dello streaming**: originale, normale (MP3 160 kbps) o bassa (96 kbps), utile su
+  rete mobile. La transcodifica avviene sul server con ffmpeg e viene messa in cache
+  (`PORTYFY_TRANSCODE_CACHE_MB`, 1 GB di default); i file già leggeri sono inviati così come
+  sono.
+- **Radio automatica**: quando la coda finisce continua con brani simili (stesso artista,
+  genere o periodo). Una radio si avvia anche dal menu **⋯** di un brano, dalla pagina di un
+  album o di un artista.
+- **Tema** scuro, chiaro o come il sistema, e **colori dinamici** presi dalle copertine.
+
+Le impostazioni sono salvate nel browser (ogni dispositivo ha le sue). Con <kbd>?</kbd> si
+apre l'elenco delle **scorciatoie da tastiera**: spazio, frecce per seek e volume, Maiusc +
+frecce per cambiare brano, `L` mi piace, `Q` coda, `T` testo, `/` cerca…
+
+Equalizzatore, crossfade e normalizzazione usano la Web Audio API: l'audio deve arrivare
+dallo stesso indirizzo dell'app (è così sia con Docker sia con il server di sviluppo Vite).
+
+### Smartphone e PWA
+
+Su schermi piccoli l'interfaccia passa a una barra di navigazione in basso, un mini player e
+una schermata "In riproduzione" a tutto schermo. Portyfy è una **PWA**: dal browser si può
+installare come app ("Aggiungi a schermata Home"). L'installazione richiede HTTPS, come già
+il login con Kanidm.
+
+### Modifica dei metadati
+
+Gli amministratori possono correggere titolo, artista, album, numero di traccia, anno e
+genere di un brano (menu **⋯** → "Modifica informazioni") o di un intero album (matita nella
+pagina dell'album, dove si può anche cambiare la copertina). Le modifiche vengono **scritte
+nei tag dei file** (MP3, FLAC, OGG, M4A…), quindi restano anche fuori da Portyfy; la
+copertina viene incorporata in MP3, FLAC e M4A.
+
 ## Autenticazione
 
 | `PORTYFY_AUTH_MODE` | Comportamento |

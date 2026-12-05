@@ -23,3 +23,20 @@ def test_old_database_gets_new_columns(tmp_path):
     assert {"bitrate", "rg_track_gain", "rg_album_peak"} <= cols
     assert con.execute("SELECT title, rg_track_gain FROM tracks").fetchall() == [("A", None)]
     con.close()
+
+
+def test_tracks_from_older_versions_are_reread(client, library):
+    from app.library.scanner import scan_library
+    from app.models import Track
+
+    app = client.app
+    s = app.state.settings
+    with app.state.session_factory() as db:
+        assert scan_library(db, s.music_dir, s.covers_dir).added == 3
+        for t in db.query(Track):
+            t.bitrate = None  # come un database creato prima della fase 6
+        db.commit()
+        result = scan_library(db, s.music_dir, s.covers_dir)
+        assert (result.updated, result.unchanged) == (3, 0)
+        assert all(t.bitrate for t in db.query(Track))
+        assert scan_library(db, s.music_dir, s.covers_dir).unchanged == 3

@@ -1,3 +1,4 @@
+import { useCoverGradient } from "../lib/colors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Pencil, Sparkles, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -59,6 +60,8 @@ export default function PlaylistPage() {
     },
   });
 
+  const header = useCoverGradient(q.data?.covers[0]);
+
   if (q.isPending) return <Loading />;
   if (q.error) return <ErrorMessage error={q.error} />;
   const pl = q.data;
@@ -67,14 +70,14 @@ export default function PlaylistPage() {
 
   return (
     <>
-      <div className="flex items-end gap-6 bg-gradient-to-b from-teal-800/60 to-transparent px-6 pt-8 pb-6">
-        <PlaylistCover playlist={pl} className="w-48 shrink-0 shadow-2xl shadow-black/60" />
+      <div style={header} className="flex flex-col items-center gap-6 bg-gradient-to-b text-center sm:flex-row sm:items-end sm:text-left from-teal-800/60 to-transparent px-4 pt-8 pb-6 sm:px-6">
+        <PlaylistCover playlist={pl} className="w-40 shrink-0 shadow-2xl sm:w-48 shadow-black/60" />
         <div className="min-w-0">
           <p className="flex items-center gap-1 text-sm font-semibold">
             {pl.smart && <Sparkles className="h-4 w-4" />}
             {pl.smart ? "Playlist intelligente" : "Playlist"}
           </p>
-          <h1 className="my-2 line-clamp-2 text-5xl font-black">{pl.name}</h1>
+          <h1 className="my-2 line-clamp-2 text-3xl font-black sm:text-5xl">{pl.name}</h1>
           {pl.description && <p className="text-sm text-muted">{pl.description}</p>}
           <p className="mt-1 text-sm text-muted">
             {plural(pl.track_count, "brano", "brani")}
