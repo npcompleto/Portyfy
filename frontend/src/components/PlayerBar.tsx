@@ -12,12 +12,15 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { api } from "../lib/api";
 import { registerAudio } from "../lib/audio";
 import { formatTime } from "../lib/format";
 import { currentTrack, usePlayer } from "../lib/player";
 import Cover from "./Cover";
+import HeartButton from "./personal/HeartButton";
 
 function Slider({
   value,
@@ -55,6 +58,8 @@ function Slider({
 export default function PlayerBar() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const loaded = useRef<{ id: number | null; token: number }>({ id: null, token: -1 });
+  // ascolto effettivo del brano corrente (esclude i salti): registrato dopo 30 s o metà brano
+  const played = useRef({ key: "", seconds: 0, last: 0, sent: false });
   const track = usePlayer(currentTrack);
   const {
     isPlaying,
@@ -76,6 +81,7 @@ export default function PlayerBar() {
   } = usePlayer();
 
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const onLyrics = useLocation().pathname === "/lyrics";
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -98,14 +104,22 @@ export default function PlayerBar() {
       setDuration(0);
       return;
     }
+    const resume = usePlayer.getState().resumePosition;
     if (loaded.current.id !== track.id) {
       loaded.current.id = track.id;
       audio.src = track.stream_url;
-      setTime(0);
+      setTime(resume ?? 0);
       setDuration(track.duration);
+      if (resume) {
+        audio.addEventListener("loadedmetadata", () => (audio.currentTime = resume), {
+          once: true,
+        });
+      }
     } else if (loaded.current.token !== restartToken) {
-      audio.currentTime = 0;
+      audio.currentTime = resume ?? 0;
     }
+    if (resume != null) usePlayer.setState({ resumePosition: null });
+    played.current = { key: `${track.id}:${restartToken}`, seconds: 0, last: resume ?? 0, sent: false };
     loaded.current.token = restartToken;
     if (usePlayer.getState().isPlaying) audio.play().catch(() => setPlaying(false));
   }, [track, restartToken, setPlaying]);
@@ -176,7 +190,27 @@ export default function PlayerBar() {
       <audio
         ref={audioRef}
         preload="auto"
-        onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+        onTimeUpdate={(e) => {
+          const now = e.currentTarget.currentTime;
+          setTime(now);
+          const p = played.current;
+          const delta = now - p.last;
+          if (delta > 0 && delta < 2) p.seconds += delta;
+          p.last = now;
+          const d = e.currentTarget.duration;
+          const threshold = Math.min(30, Number.isFinite(d) ? d / 2 : 30);
+          if (!p.sent && track && p.seconds >= threshold) {
+            p.sent = true;
+            api
+              .recordPlay(track.id)
+              .then(() => {
+                for (const key of ["history", "stats", "recent-albums", "playlist"]) {
+                  qc.invalidateQueries({ queryKey: [key] });
+                }
+              })
+              .catch(() => {});
+          }
+        }}
         onDurationChange={(e) => {
           const d = e.currentTarget.duration;
           if (Number.isFinite(d)) setDuration(d);
@@ -208,6 +242,7 @@ export default function PlayerBar() {
                 {track.artist.name}
               </Link>
             </div>
+            <HeartButton kind="tracks" id={track.id} name={track.title} className="ml-2 shrink-0" />
           </>
         )}
       </div>

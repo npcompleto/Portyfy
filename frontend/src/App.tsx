@@ -5,16 +5,21 @@ import QueuePanel from "./components/QueuePanel";
 import Sidebar from "./components/Sidebar";
 import TopBar from "./components/TopBar";
 import { ApiError, api } from "./lib/api";
+import type { User } from "./lib/types";
 import { usePlayer } from "./lib/player";
+import { usePlayerSync } from "./lib/playerSync";
 import AlbumPage from "./pages/AlbumPage";
 import AlbumsPage from "./pages/AlbumsPage";
 import ArtistPage from "./pages/ArtistPage";
 import ArtistsPage from "./pages/ArtistsPage";
 import DownloadsPage from "./pages/DownloadsPage";
+import HistoryPage from "./pages/HistoryPage";
 import HomePage from "./pages/HomePage";
+import LikedPage from "./pages/LikedPage";
 import LoginPage from "./pages/LoginPage";
 import LyricsPage from "./pages/LyricsPage";
 import NotFound from "./pages/NotFound";
+import PlaylistPage from "./pages/PlaylistPage";
 import SearchPage from "./pages/SearchPage";
 import TracksPage from "./pages/TracksPage";
 
@@ -34,6 +39,12 @@ export default function App() {
     );
   }
 
+  return <Shell user={me.data} showQueue={showQueue} />;
+}
+
+function Shell({ user, showQueue }: { user: User; showQueue: boolean }) {
+  usePlayerSync();
+  const me = { data: user };
   return (
     <div className="grid h-full grid-rows-[1fr_auto] gap-2 bg-black p-2">
       <div className="flex min-h-0 gap-2">
@@ -49,6 +60,9 @@ export default function App() {
             <Route path="/artists" element={<ArtistsPage />} />
             <Route path="/artists/:id" element={<ArtistPage />} />
             <Route path="/lyrics" element={<LyricsPage />} />
+            <Route path="/liked" element={<LikedPage user={me.data} />} />
+            <Route path="/playlists/:id" element={<PlaylistPage />} />
+            <Route path="/history" element={<HistoryPage />} />
             {me.data.is_admin && <Route path="/downloads" element={<DownloadsPage />} />}
             <Route path="*" element={<NotFound />} />
           </Routes>

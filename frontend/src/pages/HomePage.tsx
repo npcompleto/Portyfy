@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { AlbumCard, ArtistCard, CardGrid } from "../components/Cards";
+import { AlbumCard, ArtistCard, CardGrid, PlaylistCard } from "../components/Cards";
 import { api } from "../lib/api";
+import { usePlaylists } from "../lib/personal";
 import type { User } from "../lib/types";
 import { EmptyLibrary, ErrorMessage, Loading, PageSection } from "./common";
 
@@ -17,6 +18,10 @@ export default function HomePage({ user }: { user: User }) {
     queryKey: ["albums", "recent"],
     queryFn: () => api.albums({ sort: "recent", limit: 12 }),
   });
+  const played = useQuery({ queryKey: ["recent-albums"], queryFn: api.recentAlbums });
+  const playlists = usePlaylists();
+  const saved = useQuery({ queryKey: ["saved-albums"], queryFn: api.savedAlbums });
+  const followed = useQuery({ queryKey: ["followed-artists"], queryFn: api.followedArtists });
   const artists = useQuery({ queryKey: ["artists"], queryFn: api.artists });
 
   return (
@@ -27,6 +32,24 @@ export default function HomePage({ user }: { user: User }) {
       {recent.isPending && <Loading />}
       {recent.error && <ErrorMessage error={recent.error} />}
       {recent.data?.total === 0 && <EmptyLibrary />}
+      {!!played.data?.length && (
+        <PageSection title="Ascoltati di recente">
+          <CardGrid>
+            {played.data.slice(0, 6).map((a) => (
+              <AlbumCard key={a.id} album={a} />
+            ))}
+          </CardGrid>
+        </PageSection>
+      )}
+      {!!playlists.data?.length && (
+        <PageSection title="Le tue playlist">
+          <CardGrid>
+            {playlists.data.slice(0, 12).map((p) => (
+              <PlaylistCard key={p.id} playlist={p} />
+            ))}
+          </CardGrid>
+        </PageSection>
+      )}
       {!!recent.data?.items.length && (
         <PageSection title="Aggiunti di recente">
           <CardGrid>
@@ -36,7 +59,25 @@ export default function HomePage({ user }: { user: User }) {
           </CardGrid>
         </PageSection>
       )}
-      {!!artists.data?.items.length && (
+      {!!saved.data?.length && (
+        <PageSection title="I tuoi album">
+          <CardGrid>
+            {saved.data.slice(0, 12).map((a) => (
+              <AlbumCard key={a.id} album={a} />
+            ))}
+          </CardGrid>
+        </PageSection>
+      )}
+      {!!followed.data?.length && (
+        <PageSection title="Artisti che segui">
+          <CardGrid>
+            {followed.data.slice(0, 12).map((a) => (
+              <ArtistCard key={a.id} artist={a} />
+            ))}
+          </CardGrid>
+        </PageSection>
+      )}
+      {!followed.data?.length && !!artists.data?.items.length && (
         <PageSection title="Artisti">
           <CardGrid>
             {artists.data.items.slice(0, 12).map((a) => (

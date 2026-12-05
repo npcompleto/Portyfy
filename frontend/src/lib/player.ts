@@ -16,7 +16,10 @@ interface PlayerState {
   showQueue: boolean;
   /** incrementato per chiedere al motore audio di ripartire da 0 */
   restartToken: number;
+  /** posizione da ripristinare al caricamento del brano (ripresa da un'altra sessione) */
+  resumePosition: number | null;
 
+  restore: (tracks: Track[], index: number, position: number) => void;
   playTracks: (tracks: Track[], startIndex?: number) => void;
   playNext: (track: Track) => void;
   addToQueue: (track: Track) => void;
@@ -57,6 +60,17 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   muted: false,
   showQueue: false,
   restartToken: 0,
+  resumePosition: null,
+
+  restore: (queue, index, position) =>
+    set((s) => ({
+      queue,
+      original: null,
+      index,
+      isPlaying: false,
+      resumePosition: position,
+      restartToken: s.restartToken + 1,
+    })),
 
   playTracks: (tracks, startIndex = 0) => {
     if (!tracks.length) return;

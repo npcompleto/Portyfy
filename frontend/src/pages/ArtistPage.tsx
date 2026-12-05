@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { AlbumCard, CardGrid } from "../components/Cards";
 import Cover from "../components/Cover";
 import PlayButton from "../components/PlayButton";
+import { useLibraryIds, useToggleFavorite } from "../lib/personal";
 import TrackList from "../components/TrackList";
 import { api } from "../lib/api";
 import { plural } from "../lib/format";
@@ -13,6 +14,8 @@ export default function ArtistPage() {
   const id = Number(useParams().id);
   const q = useQuery({ queryKey: ["artist", id], queryFn: () => api.artist(id) });
   const playTracks = usePlayer((s) => s.playTracks);
+  const { followedArtists } = useLibraryIds();
+  const follow = useToggleFavorite("artists");
 
   if (q.isPending) return <Loading />;
   if (q.error) return <ErrorMessage error={q.error} />;
@@ -37,7 +40,19 @@ export default function ArtistPage() {
         </div>
       </div>
       <PageSection>
-        <PlayButton size="lg" onClick={() => playTracks(artist.tracks)} className="mb-6" />
+        <div className="mb-6 flex items-center gap-6">
+          <PlayButton size="lg" onClick={() => playTracks(artist.tracks)} />
+          <button
+            type="button"
+            aria-pressed={followedArtists.has(artist.id)}
+            onClick={() =>
+              follow.mutate({ id: artist.id, on: !followedArtists.has(artist.id) })
+            }
+            className="rounded-full border border-white/40 px-4 py-1.5 text-sm font-bold transition hover:scale-105 hover:border-white"
+          >
+            {followedArtists.has(artist.id) ? "Segui già" : "Segui"}
+          </button>
+        </div>
         <h2 className="mb-4 text-2xl font-bold">Brani</h2>
         <TrackList tracks={artist.tracks} />
       </PageSection>

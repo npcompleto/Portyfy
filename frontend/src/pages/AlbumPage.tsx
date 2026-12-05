@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import Cover from "../components/Cover";
 import PlayButton from "../components/PlayButton";
+import AddToPlaylist from "../components/personal/AddToPlaylist";
+import HeartButton from "../components/personal/HeartButton";
 import TrackList from "../components/TrackList";
 import { api } from "../lib/api";
 import { formatLongDuration, plural } from "../lib/format";
@@ -44,12 +46,15 @@ export default function AlbumPage() {
         </div>
       </div>
       <PageSection>
-        <PlayButton
-          size="lg"
-          playing={playingThis && isPlaying}
-          onClick={() => (playingThis ? togglePlay() : playTracks(album.tracks))}
-          className="mb-6"
-        />
+        <div className="mb-6 flex items-center gap-6">
+          <PlayButton
+            size="lg"
+            playing={playingThis && isPlaying}
+            onClick={() => (playingThis ? togglePlay() : playTracks(album.tracks))}
+          />
+          <HeartButton kind="albums" id={album.id} name={album.title} size="lg" />
+          <AddToPlaylist tracks={album.tracks} label="Aggiungi l'album a una playlist" />
+        </div>
         <TrackList tracks={album.tracks} variant="album" />
       </PageSection>
     </>

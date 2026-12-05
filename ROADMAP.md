@@ -115,12 +115,13 @@ portyfy/
 
 ## Fase 5 — Funzioni personali e playlist
 
-- [ ] Playlist per utente (crea, rinomina, riordina, copertina a mosaico automatica)
-- [ ] "Brani che ti piacciono", artisti/album preferiti
-- [ ] Cronologia di ascolto, "ascoltati di recente", statistiche (top brani/artisti)
-- [ ] Import/export playlist M3U
-- [ ] Playlist intelligenti (regole: genere, anno, mai ascoltati, più ascoltati)
-- [ ] Ripresa della riproduzione (coda e posizione salvate per utente)
+- [x] Playlist per utente (crea, rinomina, riordina, copertina a mosaico automatica)
+- [x] "Brani che ti piacciono", artisti/album preferiti
+- [x] Cronologia di ascolto, "ascoltati di recente", statistiche (top brani/artisti)
+- [x] Import/export playlist M3U
+- [x] Playlist intelligenti (regole: genere, anno, mai ascoltati, più ascoltati)
+- [x] Ripresa della riproduzione (coda e posizione salvate per utente)
+- [ ] Playlist condivise con gli altri membri della famiglia (oggi ogni playlist è privata)
 
 ## Fase 6 — Esperienza avanzata
 

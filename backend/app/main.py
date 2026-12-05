@@ -9,6 +9,8 @@ from starlette.middleware.sessions import SessionMiddleware
 from .api.downloads import router as downloads_router
 from .api.library import router as library_router
 from .api.lyrics import router as lyrics_router
+from .api.me import router as me_router
+from .api.playlists import router as playlists_router
 from .auth.routes import build_oauth
 from .auth.routes import router as auth_router
 from .config import Settings, get_settings
@@ -78,6 +80,8 @@ def create_app(
     app.include_router(library_router)
     app.include_router(downloads_router)
     app.include_router(lyrics_router)
+    app.include_router(me_router)
+    app.include_router(playlists_router)
 
     @app.get("/api/health", tags=["system"])
     def health():

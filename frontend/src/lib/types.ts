@@ -173,3 +173,75 @@ export interface LyricsBulkStatus {
   error: string | null;
   finished_at: string | null;
 }
+
+export type RuleField =
+  | "title"
+  | "artist"
+  | "album"
+  | "genre"
+  | "year"
+  | "added_days"
+  | "plays"
+  | "last_played_days"
+  | "liked";
+export type RuleOp = "contains" | "not_contains" | "is" | "is_not" | "gte" | "lte";
+
+export interface SmartRule {
+  field: RuleField;
+  op: RuleOp;
+  value: string | number | boolean;
+}
+
+export interface SmartRules {
+  match: "all" | "any";
+  rules: SmartRule[];
+  sort: "random" | "recent" | "plays" | "title" | "artist" | "year";
+  limit: number | null;
+}
+
+export interface Playlist {
+  id: number;
+  name: string;
+  description: string;
+  smart: boolean;
+  rules: SmartRules | null;
+  track_count: number;
+  duration: number;
+  covers: string[];
+  updated_at: string;
+}
+
+export interface PlaylistEntry {
+  entry_id: number | null;
+  added_at: string | null;
+  track: Track;
+}
+
+export interface PlaylistDetail extends Playlist {
+  entries: PlaylistEntry[];
+}
+
+export interface LibraryIds {
+  tracks: number[];
+  albums: number[];
+  artists: number[];
+}
+
+export interface HistoryItem {
+  played_at: string;
+  track: Track;
+}
+
+export interface Stats {
+  days: number;
+  plays: number;
+  minutes: number;
+  top_tracks: { track: Track; plays: number }[];
+  top_artists: { artist: Artist; plays: number }[];
+}
+
+export interface SavedPlayerState {
+  tracks: Track[];
+  index: number;
+  position: number;
+}
