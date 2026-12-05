@@ -8,6 +8,7 @@ from ..db import get_db
 from ..lyrics.lrclib import LyricsServiceError
 from ..lyrics.service import LyricsResult, LyricsService
 from ..models import Album, Track
+from ..ops.security import rate_limit
 
 router = APIRouter(prefix="/api", tags=["lyrics"], dependencies=[Depends(current_user)])
 
@@ -93,7 +94,11 @@ def get_lyrics(
     return lyrics_out(track_id, svc.resolve(db, _track(db, track_id)))
 
 
-@router.get("/tracks/{track_id}/lyrics/search", response_model=list[CandidateOut])
+@router.get(
+    "/tracks/{track_id}/lyrics/search",
+    response_model=list[CandidateOut],
+    dependencies=[Depends(rate_limit("lyrics", "rate_limit_expensive"))],
+)
 def search_lyrics(
     track_id: int,
     q: str | None = Query(None, max_length=300),

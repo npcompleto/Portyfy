@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from ..config import Settings
 from ..db import get_db
 from ..models import User
+from ..ops.security import rate_limit
 from .deps import current_user
 from .users import upsert_user
 
@@ -91,7 +92,11 @@ def me(user: User = Depends(current_user)) -> User:
     return user
 
 
-@router.post("/mock/login", response_model=UserOut)
+@router.post(
+    "/mock/login",
+    response_model=UserOut,
+    dependencies=[Depends(rate_limit("auth", "rate_limit_auth"))],
+)
 def mock_login(
     body: MockLogin,
     request: Request,
@@ -115,7 +120,7 @@ def mock_login(
     return user
 
 
-@router.get("/login")
+@router.get("/login", dependencies=[Depends(rate_limit("auth", "rate_limit_auth"))])
 async def kanidm_login(request: Request, settings: Settings = Depends(get_settings_dep)):
     oauth: OAuth | None = request.app.state.oauth
     if oauth is None:
@@ -124,7 +129,7 @@ async def kanidm_login(request: Request, settings: Settings = Depends(get_settin
     return await oauth.kanidm.authorize_redirect(request, redirect_uri)
 
 
-@router.get("/callback")
+@router.get("/callback", dependencies=[Depends(rate_limit("auth", "rate_limit_auth"))])
 async def kanidm_callback(
     request: Request,
     db: Session = Depends(get_db),

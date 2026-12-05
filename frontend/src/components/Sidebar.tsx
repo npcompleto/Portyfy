@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Activity,
   Disc3,
   Download,
   History,
@@ -125,6 +126,7 @@ export default function Sidebar({ user }: { user: User }) {
         {user.is_admin && (
           <Item to="/downloads" label="Scarica" icon={Download} badge={activeDownloads} />
         )}
+        {user.is_admin && <Item to="/status" label="Stato" icon={Activity} />}
       </nav>
       <nav className="flex min-h-0 flex-1 flex-col rounded-lg bg-bg p-3">
         <div className="hidden px-3 py-2 text-sm font-semibold text-muted lg:block">

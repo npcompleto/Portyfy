@@ -13,6 +13,7 @@ import { useShortcuts } from "./lib/shortcuts";
 import { useTheme } from "./lib/theme";
 import MobileNav from "./components/MobileNav";
 import LibraryPage from "./pages/LibraryPage";
+import StatusPage from "./pages/StatusPage";
 import AlbumPage from "./pages/AlbumPage";
 import AlbumsPage from "./pages/AlbumsPage";
 import ArtistPage from "./pages/ArtistPage";
@@ -75,6 +76,7 @@ function Shell({ user, showQueue }: { user: User; showQueue: boolean }) {
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/library" element={<LibraryPage user={me.data} />} />
             {me.data.is_admin && <Route path="/downloads" element={<DownloadsPage />} />}
+            {me.data.is_admin && <Route path="/status" element={<StatusPage />} />}
             <Route path="*" element={<NotFound />} />
           </Routes>
         </main>

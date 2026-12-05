@@ -1,4 +1,4 @@
-import { Disc3, History, ListMusic, Mic2, Plus } from "lucide-react";
+import { Activity, Disc3, History, ListMusic, Mic2, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import LibraryTools from "../components/LibraryTools";
@@ -77,6 +77,14 @@ export default function LibraryPage({ user }: { user: User }) {
           cover={<PlaylistCover playlist={p} className="w-full" />}
         />
       ))}
+      {user.is_admin && (
+        <Link
+          to="/status"
+          className="mt-6 flex items-center gap-3 rounded-md bg-white/10 p-3 font-semibold hover:bg-white/20"
+        >
+          <Activity className="h-5 w-5" /> Stato del sistema e backup
+        </Link>
+      )}
       <div className="mt-8 border-t border-white/10 pt-4">
         <LibraryTools user={user} />
       </div>

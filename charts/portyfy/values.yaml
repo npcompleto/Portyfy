@@ -1,0 +1,175 @@
+# Valori predefiniti del chart di Portyfy.
+#
+# Portyfy usa SQLite e tiene in memoria la coda dei download: gira con UNA sola replica
+# (il chart non permette di cambiarlo) e la strategia di aggiornamento è Recreate.
+
+image:
+  repository: ghcr.io/npcompleto/portyfy
+  # default: appVersion del chart
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# URL pubblico (deve combaciare con la redirect URI registrata su Kanidm:
+# <publicUrl>/api/auth/callback)
+publicUrl: https://portyfy.example.com
+
+auth:
+  # kanidm | mock (mock = login simulato: solo per prove!)
+  mode: kanidm
+  kanidm:
+    url: https://idm.example.com
+    clientId: portyfy
+    userGroup: portyfy_users
+    adminGroup: portyfy_admins
+  # CA privata di Kanidm (se il suo certificato non è pubblico): ConfigMap con il certificato
+  # PEM. Viene aggiunto ai certificati pubblici (YouTube e LRCLIB restano raggiungibili).
+  caBundle:
+    configMap: ""
+    key: ca.crt
+
+# Segreti: PORTYFY_SECRET_KEY (firma dei cookie) e PORTYFY_KANIDM_CLIENT_SECRET.
+secret:
+  # Secret esistente con quelle chiavi (consigliato: Sealed Secrets, External Secrets, SOPS…)
+  existingSecret: ""
+  # altrimenti il chart crea il Secret; se vuota la secretKey viene generata una volta
+  # e conservata negli aggiornamenti
+  secretKey: ""
+  kanidmClientSecret: ""
+
+# Altre variabili PORTYFY_* (vedi .env.example), ad esempio:
+#   PORTYFY_LOG_FORMAT: json
+#   PORTYFY_DOWNLOAD_CONCURRENCY: "2"
+config:
+  PORTYFY_LOG_FORMAT: json
+
+# Variabili aggiuntive in formato Kubernetes (valueFrom, ecc.)
+extraEnv: []
+
+# IP dei proxy fidati per X-Forwarded-For (limite di richieste per IP). "*" va bene se il
+# pod è raggiungibile solo dall'ingress (vedi networkPolicy).
+forwardedAllowIps: "*"
+
+persistence:
+  # Database, copertine, cache di transcodifica. Disco a blocchi (RWO): NON usare NFS,
+  # SQLite in modalità WAL non funziona correttamente su file system di rete.
+  data:
+    existingClaim: ""
+    storageClass: ""
+    accessMode: ReadWriteOnce
+    size: 5Gi
+    annotations: {}
+  # Libreria musicale (scrivibile: download e modifica dei tag). Una sola delle opzioni:
+  # existingClaim, nfs, hostPath; altrimenti viene creato un PVC.
+  music:
+    existingClaim: ""
+    nfs:
+      server: ""
+      path: ""
+    hostPath: ""
+    storageClass: ""
+    accessMode: ReadWriteOnce
+    size: 200Gi
+    annotations: {}
+  # Backup del database su un volume separato (consigliato). Se disattivato i backup
+  # finiscono in /data/backups, sullo stesso disco del database.
+  backup:
+    enabled: false
+    existingClaim: ""
+    nfs:
+      server: ""
+      path: ""
+    storageClass: ""
+    accessMode: ReadWriteOnce
+    size: 2Gi
+
+backup:
+  intervalHours: 24
+  keep: 7
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: true
+  className: nginx
+  host: portyfy.example.com
+  annotations:
+    # cert-manager.io/cluster-issuer: letsencrypt
+    # copertine caricate dall'editor dei metadati
+    nginx.ingress.kubernetes.io/proxy-body-size: "16m"
+    # avanzamento dei download in tempo reale (Server-Sent Events)
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+  tls:
+    enabled: true
+    secretName: portyfy-tls
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  # deve poter scrivere la musica: usare UID/GID del proprietario dei file
+  fsGroup: 1000
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+# ffmpeg (conversioni, transcodifica, analisi del volume) ha picchi di CPU:
+# meglio non limitare troppo la CPU.
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+
+startupProbe:
+  httpGet:
+    path: /api/health
+    port: http
+  periodSeconds: 5
+  failureThreshold: 60
+livenessProbe:
+  httpGet:
+    path: /api/health
+    port: http
+  periodSeconds: 30
+  timeoutSeconds: 5
+readinessProbe:
+  httpGet:
+    path: /api/health
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 5
+
+# Limita il traffico: in ingresso solo dall'ingress controller.
+networkPolicy:
+  enabled: false
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress-nginx
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

@@ -3,9 +3,14 @@
 Web app musicale self-hosted in stile Spotify, pensata per la famiglia: ognuno accede con il
 proprio account **Kanidm**, la musica resta sul tuo server.
 
-Stato: **Fasi 0–5** della [roadmap](ROADMAP.md): libreria, player, coda, ricerca,
+Stato: **versione 1.0**, tutte le fasi della [roadmap](ROADMAP.md): libreria, player con
+crossfade, equalizzatore e normalizzazione del volume, coda e radio, ricerca,
 autenticazione simulata e Kanidm, download da YouTube in MP3, testi sincronizzati,
-playlist, preferiti, cronologia e ripresa dell'ascolto per ogni utente.
+playlist, preferiti, cronologia e ripresa dell'ascolto per ogni utente, PWA per lo
+smartphone, backup e pagina di stato.
+
+Per l'installazione in produzione (reverse proxy, Kubernetes/Helm, backup, aggiornamenti)
+vedi **[docs/installazione.md](docs/installazione.md)**.
 
 ## Avvio rapido (Docker)
 
@@ -181,7 +186,15 @@ PORTYFY_KANIDM_CLIENT_SECRET=<segreto mostrato da show-basic-secret>
 ```
 
 Portyfy va esposto in HTTPS tramite un reverse proxy (Caddy, Traefik, nginx) che inoltri
-`X-Forwarded-Proto`.
+`X-Forwarded-Proto`: esempi di configurazione in [docs/installazione.md](docs/installazione.md).
+
+## Amministrazione
+
+La pagina **Stato** (solo amministratori) mostra versioni di Portyfy, yt-dlp e ffmpeg,
+spazio su disco, attività in corso e i **backup del database**, che si possono creare e
+scaricare. Il backup automatico è giornaliero (`PORTYFY_BACKUP_INTERVAL_HOURS`,
+`PORTYFY_BACKUP_KEEP`, `PORTYFY_BACKUP_PATH`). Log in testo o JSON
+(`PORTYFY_LOG_FORMAT=json`), con un `X-Request-ID` per ogni richiesta.
 
 ## Struttura
 
@@ -193,7 +206,10 @@ backend/app/
   lyrics/     formato LRC, testi da file/tag, client LRCLIB, cache e priorità
   playlists/  regole delle playlist intelligenti, import/export M3U
   api/        API REST: libreria, streaming (HTTP Range), download, testi, playlist,
-              dati personali (/api/me)
+              dati personali (/api/me), amministrazione (/api/admin)
+  ops/        backup, log, intestazioni di sicurezza, limite di richieste
+charts/portyfy/ chart Helm
+docs/           installazione in produzione
 frontend/src/
   components/ player, coda, sidebar, liste brani, card
   pages/      home, cerca, brani, album, artisti, playlist, preferiti, cronologia,

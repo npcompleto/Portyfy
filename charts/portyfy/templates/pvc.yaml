@@ -1,0 +1,12 @@
+{{- $p := .Values.persistence }}
+{{- if not $p.data.existingClaim }}
+{{ include "portyfy.pvc" (dict "root" . "name" (printf "%s-data" (include "portyfy.fullname" .)) "spec" $p.data) }}
+{{- end }}
+{{- if not (or $p.music.existingClaim $p.music.nfs.server $p.music.hostPath) }}
+---
+{{ include "portyfy.pvc" (dict "root" . "name" (printf "%s-music" (include "portyfy.fullname" .)) "spec" $p.music) }}
+{{- end }}
+{{- if and $p.backup.enabled (not (or $p.backup.existingClaim $p.backup.nfs.server)) }}
+---
+{{ include "portyfy.pvc" (dict "root" . "name" (printf "%s-backup" (include "portyfy.fullname" .)) "spec" $p.backup) }}
+{{- end }}

@@ -1,8 +1,10 @@
 services:
   portyfy:
     build: .
-    image: portyfy:latest
+    image: ${PORTYFY_IMAGE:-portyfy:latest}
     restart: unless-stopped
+    # utente proprietario delle cartelle music/ e data/ (vedi `id -u` e `id -g`)
+    user: "${PUID:-1000}:${PGID:-1000}"
     env_file:
       - path: .env
         required: false

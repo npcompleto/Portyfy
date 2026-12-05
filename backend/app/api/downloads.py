@@ -14,6 +14,7 @@ from ..downloader.backend import DownloadError
 from ..downloader.manager import FINISHED, DownloadManager, NewDownload
 from ..downloader.metadata import guess_metadata
 from ..models import DownloadJob, Track, User
+from ..ops.security import rate_limit
 
 router = APIRouter(
     prefix="/api/downloads", tags=["downloads"], dependencies=[Depends(require_admin)]
@@ -146,7 +147,11 @@ def downloader_info(request: Request):
     }
 
 
-@router.post("/lookup", response_model=LookupResponse)
+@router.post(
+    "/lookup",
+    response_model=LookupResponse,
+    dependencies=[Depends(rate_limit("lookup", "rate_limit_expensive"))],
+)
 def lookup(
     body: LookupRequest,
     db: Session = Depends(get_db),

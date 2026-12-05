@@ -279,3 +279,56 @@ export interface SavedPlayerState {
   index: number;
   position: number;
 }
+
+export interface Disk {
+  path: string;
+  total: number;
+  used: number;
+  free: number;
+}
+
+export interface BackupInfo {
+  name: string;
+  size: number;
+  created_at: string;
+}
+
+export interface SystemStatus {
+  version: string;
+  python: string;
+  ytdlp: string | null;
+  ffmpeg: string | null;
+  auth_mode: string;
+  uptime_seconds: number;
+  storage: {
+    music: Disk | null;
+    data: Disk | null;
+    database_bytes: number;
+    covers_bytes: number;
+    transcode_cache_bytes: number;
+    transcode_cache_limit_bytes: number;
+    backups_bytes: number;
+  };
+  library: {
+    tracks: number;
+    albums: number;
+    artists: number;
+    users: number;
+    playlists: number;
+    lyrics: number;
+    duration_seconds: number;
+  };
+  jobs: {
+    scan: { running: boolean };
+    downloads: { active: number; by_status: Record<string, number> };
+    lyrics: { running: boolean; done: number; total: number };
+    loudness: { running: boolean; done: number; total: number };
+  };
+  backups: {
+    interval_hours: number;
+    keep: number;
+    latest: BackupInfo | null;
+    count: number;
+    last_error: string | null;
+  };
+}
