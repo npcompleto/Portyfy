@@ -55,7 +55,7 @@ const label = (f: number) => (f >= 1000 ? `${f / 1000}k` : String(f));
 
 export default function AudioSettings({ onClose }: { onClose: () => void }) {
   const s = useSettings();
-  const webAudio = engine.webAudio || typeof AudioContext !== "undefined";
+  const webAudio = engine.webAudioAvailable;
 
   return (
     <Modal title="Impostazioni" onClose={onClose} wide>
@@ -77,16 +77,18 @@ export default function AudioSettings({ onClose }: { onClose: () => void }) {
             className="w-40 accent-[var(--color-accent)]"
           />
         </Row>
-        <Row
-          title="Precarica il brano successivo"
-          hint="Riduce la pausa tra un brano e l'altro (album dal vivo, mixati…)"
-        >
-          <Toggle
-            label="Precarica il brano successivo"
-            checked={s.preloadNext}
-            onChange={(v) => s.set({ preloadNext: v })}
-          />
-        </Row>
+        {!engine.simple && (
+          <Row
+            title="Precarica il brano successivo"
+            hint="Riduce la pausa tra un brano e l'altro (album dal vivo, mixati…)"
+          >
+            <Toggle
+              label="Precarica il brano successivo"
+              checked={s.preloadNext}
+              onChange={(v) => s.set({ preloadNext: v })}
+            />
+          </Row>
+        )}
         <Row
           title="Radio automatica"
           hint="Quando la coda finisce continua con brani simili"
@@ -202,8 +204,11 @@ export default function AudioSettings({ onClose }: { onClose: () => void }) {
         </div>
         {!webAudio && (
           <p className="mt-2 text-xs text-red-400">
-            Il browser non supporta la Web Audio API: equalizzatore, crossfade e normalizzazione
-            non sono disponibili.
+            {engine.simple
+              ? "Su iPhone e iPad equalizzatore, crossfade e normalizzazione sono disattivati: " +
+                "così la musica continua in background e a schermo bloccato."
+              : "Il browser non supporta la Web Audio API: equalizzatore, crossfade e " +
+                "normalizzazione non sono disponibili."}
           </p>
         )}
       </section>

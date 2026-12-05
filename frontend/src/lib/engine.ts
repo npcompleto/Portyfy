@@ -9,6 +9,12 @@
  * subito (pause quasi azzerate) oppure, con il crossfade attivo, i due brani si
  * sovrappongono per alcuni secondi. Se la Web Audio API non è disponibile si usa il
  * volume degli elementi audio (niente equalizzatore né crossfade).
+ *
+ * Su iOS/iPadOS si usa invece la "modalità semplice": un solo elemento <audio>, senza
+ * Web Audio. iOS sospende l'AudioContext quando la PWA va in background o lo schermo si
+ * blocca, e gli elementi collegati al grafo smettono di suonare; inoltre può rifiutare
+ * il play() di un secondo elemento avviato in background. Con un solo elemento, già
+ * sbloccato dal gesto dell'utente, la riproduzione continua anche a schermo bloccato.
  */
 import type { Track } from "./types";
 
@@ -42,6 +48,12 @@ interface Deck {
   url: string;
   fadeTimer: number | null;
 }
+
+/** iPhone, iPod e iPad (iPadOS si presenta come un Mac con schermo touch). */
+export const isIOS =
+  typeof navigator !== "undefined" &&
+  (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 
 const dbToGain = (db: number) => Math.pow(10, db / 20);
 
@@ -79,7 +91,11 @@ export class AudioEngine {
   };
   private handlers: Partial<EngineEvents> = {};
 
-  constructor() {
+  /** un solo elemento audio, senza Web Audio (vedi sopra) */
+  readonly simple: boolean;
+
+  constructor(simple = false) {
+    this.simple = simple;
     this.decks = [this.makeDeck(), this.makeDeck()];
   }
 
@@ -132,6 +148,7 @@ export class AudioEngine {
 
   /** Crea il grafo Web Audio (va chiamato dopo un gesto dell'utente). */
   private ensureGraph() {
+    if (this.simple) return;
     if (this.ctx) {
       if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
       return;
@@ -173,6 +190,12 @@ export class AudioEngine {
 
   get webAudio(): boolean {
     return this.ctx != null;
+  }
+
+  /** equalizzatore, crossfade e normalizzazione sono utilizzabili */
+  get webAudioAvailable(): boolean {
+    if (this.simple) return false;
+    return this.ctx != null || typeof AudioContext !== "undefined" || "webkitAudioContext" in window;
   }
 
   setOptions(opts: Partial<EngineOptions>) {
@@ -268,7 +291,7 @@ export class AudioEngine {
   }
 
   private preload() {
-    if (this.fading) return;
+    if (this.fading || this.simple) return;
     const o = this.other;
     const wanted = this.opts.preloadNext || this.opts.crossfade > 0 ? this.next : null;
     if (!wanted) return;
@@ -396,4 +419,4 @@ export class AudioEngine {
   }
 }
 
-export const engine = new AudioEngine();
+export const engine = new AudioEngine(isIOS);
