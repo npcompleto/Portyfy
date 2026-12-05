@@ -167,8 +167,10 @@ def test_radio(lib):
         ids = build_radio(db, 1, track_id=alba, limit=20, rng=random.Random(1))
     title_of = {t["id"]: t["title"] for t in tracks.values()}
     titles = [title_of[i] for i in ids]
-    # al massimo 3 brani della Band subito dopo il seme, prima degli altri artisti
-    assert sum(t.startswith("B") or t == "Tramonto" for t in titles[1:5]) <= 3
+    # al massimo 3 brani dello stesso artista prima che arrivino gli altri,
+    # gli altri brani della Band in coda
+    assert sum(t.startswith("B") for t in titles[1:7]) == 3
+    assert all(t.startswith("B") for t in titles[7:])
     assert set(titles) == set(tracks)  # poi riempie con il resto
 
     jazz = client.get("/api/radio?genre=jazz").json()
