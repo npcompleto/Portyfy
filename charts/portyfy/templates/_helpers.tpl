@@ -55,3 +55,13 @@ metadata:
     {{- with .spec.annotations }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
+spec:
+  accessModes:
+    - {{ .spec.accessMode }}
+  {{- if .spec.storageClass }}
+  storageClassName: {{ .spec.storageClass | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .spec.size }}
+{{- end }}
