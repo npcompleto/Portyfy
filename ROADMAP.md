@@ -144,12 +144,24 @@ portyfy/
 
 ## Fase 7 — Operatività
 
-- [ ] Backup del DB e delle playlist
-- [ ] Log strutturati, pagina di stato (job, spazio disco, versione yt-dlp)
-- [ ] Hardening: rate limiting, CSP, controlli path traversal sullo streaming
-- [ ] Documentazione completa di installazione e reverse proxy (Caddy/Traefik con HTTPS, richiesto da Kanidm)
+- [x] Backup automatico e manuale del database (che contiene anche le playlist), con
+      rotazione, verifica di integrità, download dalla pagina di stato
+- [x] Log strutturati (testo o JSON, `X-Request-ID`), pagina di stato (versioni, job,
+      spazio disco, backup)
+- [x] Hardening: limite di richieste, CSP e intestazioni di sicurezza, test contro il path
+      traversal, immagine non root
+- [x] Documentazione di installazione: reverse proxy (Caddy, Traefik, nginx), Kubernetes,
+      backup/ripristino, aggiornamenti
+- [x] Chart Helm (validato in CI) e pubblicazione di immagine e chart su GHCR
 
 ---
+
+## Possibili sviluppi futuri
+
+Le voci non spuntate nelle fasi precedenti restano idee per il futuro: watcher della
+cartella musicale, ricerca FTS5, refresh/revoca dei token Kanidm, istanza Kanidm di prova
+in Docker Compose, arricchimento MusicBrainz, scrittura dei testi nei tag, playlist
+condivise in famiglia, gapless campione per campione.
 
 ## Ordine consigliato
 
