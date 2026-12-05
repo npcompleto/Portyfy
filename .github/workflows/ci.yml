@@ -34,3 +34,21 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Lint
+        run: |
+          helm lint charts/portyfy --strict -f charts/portyfy/ci/test-values.yaml
+          helm lint charts/portyfy --strict --set secret.kanidmClientSecret=x
+      - name: Validazione dei manifest (kubeconform)
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
+          helm template portyfy charts/portyfy -f charts/portyfy/ci/test-values.yaml \
+            | ./kubeconform -strict -summary
+          helm template portyfy charts/portyfy --set secret.existingSecret=s \
+            --set persistence.music.hostPath=/srv/music --set ingress.enabled=false \
+            | ./kubeconform -strict -summary

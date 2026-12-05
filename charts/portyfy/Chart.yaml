@@ -1,0 +1,10 @@
+apiVersion: v2
+name: portyfy
+description: Web app musicale self-hosted in stile Spotify, con login Kanidm, download da YouTube e testi
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords: [music, streaming, self-hosted, kanidm]
+home: https://github.com/npcompleto/portyfy
+sources:
+  - https://github.com/npcompleto/portyfy

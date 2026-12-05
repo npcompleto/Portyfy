@@ -23,6 +23,8 @@ import type {
   Track,
   TrackEdit,
   AlbumEdit,
+  BackupInfo,
+  SystemStatus,
   User,
 } from "./types";
 
@@ -203,6 +205,12 @@ export const api = {
       body: file,
       headers: { "Content-Type": file.type || "application/octet-stream" },
     }),
+
+  systemStatus: () => request<SystemStatus>("/api/admin/status"),
+  backups: () => request<BackupInfo[]>("/api/admin/backups"),
+  createBackup: () => request<BackupInfo>("/api/admin/backups", { method: "POST" }),
+  deleteBackup: (name: string) =>
+    request<void>(`/api/admin/backups/${encodeURIComponent(name)}`, { method: "DELETE" }),
 
   radio: (
     seed: { track_id?: number; artist_id?: number; genre?: string },

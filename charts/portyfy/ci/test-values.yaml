@@ -1,0 +1,20 @@
+# Valori usati in CI (helm lint / kubeconform)
+publicUrl: https://music.example.org
+ingress:
+  host: music.example.org
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+secret:
+  kanidmClientSecret: dummy
+auth:
+  caBundle:
+    configMap: kanidm-ca
+persistence:
+  music:
+    nfs:
+      server: nas.lan
+      path: /volume1/music
+  backup:
+    enabled: true
+networkPolicy:
+  enabled: true

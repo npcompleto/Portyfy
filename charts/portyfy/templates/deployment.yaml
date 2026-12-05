@@ -1,0 +1,170 @@
+{{- $p := .Values.persistence }}
+{{- $fullname := include "portyfy.fullname" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "portyfy.labels" . | nindent 4 }}
+spec:
+  # SQLite + coda dei download in memoria: una sola istanza alla volta
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "portyfy.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "portyfy.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "portyfy.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if .Values.auth.caBundle.configMap }}
+      initContainers:
+        # certificati pubblici + CA privata di Kanidm in un unico file
+        - name: ca-bundle
+          image: {{ include "portyfy.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - sh
+            - -c
+            - |
+              cat "$(python -c 'import certifi; print(certifi.where())')" \
+                /ca/{{ .Values.auth.caBundle.key }} > /certs/ca-bundle.pem
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: ca
+              mountPath: /ca
+              readOnly: true
+            - name: certs
+              mountPath: /certs
+      {{- end }}
+      containers:
+        - name: portyfy
+          image: {{ include "portyfy.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: {{ $fullname }}
+            - secretRef:
+                name: {{ include "portyfy.secretName" . }}
+          {{- if or .Values.auth.caBundle.configMap .Values.extraEnv }}
+          env:
+            {{- if .Values.auth.caBundle.configMap }}
+            - name: SSL_CERT_FILE
+              value: /certs/ca-bundle.pem
+            - name: REQUESTS_CA_BUNDLE
+              value: /certs/ca-bundle.pem
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- end }}
+          {{- with .Values.startupProbe }}
+          startupProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.readinessProbe }}
+          readinessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: music
+              mountPath: /music
+            - name: tmp
+              mountPath: /tmp
+            {{- if $p.backup.enabled }}
+            - name: backup
+              mountPath: /backups
+            {{- end }}
+            {{- if .Values.auth.caBundle.configMap }}
+            - name: certs
+              mountPath: /certs
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ default (printf "%s-data" $fullname) $p.data.existingClaim }}
+        - name: music
+          {{- if $p.music.existingClaim }}
+          persistentVolumeClaim:
+            claimName: {{ $p.music.existingClaim }}
+          {{- else if $p.music.nfs.server }}
+          nfs:
+            server: {{ $p.music.nfs.server }}
+            path: {{ required "persistence.music.nfs.path è obbligatorio" $p.music.nfs.path }}
+          {{- else if $p.music.hostPath }}
+          hostPath:
+            path: {{ $p.music.hostPath }}
+            type: Directory
+          {{- else }}
+          persistentVolumeClaim:
+            claimName: {{ printf "%s-music" $fullname }}
+          {{- end }}
+        - name: tmp
+          emptyDir: {}
+        {{- if $p.backup.enabled }}
+        - name: backup
+          {{- if $p.backup.existingClaim }}
+          persistentVolumeClaim:
+            claimName: {{ $p.backup.existingClaim }}
+          {{- else if $p.backup.nfs.server }}
+          nfs:
+            server: {{ $p.backup.nfs.server }}
+            path: {{ required "persistence.backup.nfs.path è obbligatorio" $p.backup.nfs.path }}
+          {{- else }}
+          persistentVolumeClaim:
+            claimName: {{ printf "%s-backup" $fullname }}
+          {{- end }}
+        {{- end }}
+        {{- if .Values.auth.caBundle.configMap }}
+        - name: ca
+          configMap:
+            name: {{ .Values.auth.caBundle.configMap }}
+        - name: certs
+          emptyDir: {}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

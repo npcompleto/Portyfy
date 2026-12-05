@@ -44,6 +44,10 @@ def make_engine(url: str) -> Engine:
         cur = dbapi_conn.cursor()
         cur.execute("PRAGMA journal_mode=WAL")
         cur.execute("PRAGMA foreign_keys=ON")
+        # attesa (invece di un errore) se un'altra scrittura è in corso
+        cur.execute("PRAGMA busy_timeout=10000")
+        # in WAL è sicuro e rende le scritture più veloci
+        cur.execute("PRAGMA synchronous=NORMAL")
         cur.close()
 
     Base.metadata.create_all(engine)

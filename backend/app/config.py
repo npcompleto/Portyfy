@@ -64,6 +64,23 @@ class Settings(BaseSettings):
     # Transcodifica per client a bassa banda (?quality=normal|low)
     transcode_cache_mb: int = 1024
 
+    # Operatività
+    log_level: str = "INFO"
+    # "text" leggibile, "json" una riga JSON per evento (Loki, Elasticsearch…)
+    log_format: Literal["text", "json"] = "text"
+    # registra ogni richiesta HTTP (metodo, percorso, stato, durata)
+    log_requests: bool = True
+    # backup automatico del database: ogni N ore (0 = disattivato), copie conservate
+    backup_interval_hours: float = 24
+    backup_keep: int = 7
+    # cartella dei backup (default: data_dir/backups); meglio un disco diverso dal database
+    backup_path: Path | None = None
+    # intestazioni di sicurezza (CSP, X-Frame-Options, HSTS con cookie_secure…)
+    security_headers: bool = True
+    # limite di richieste per IP e minuto su login e funzioni costose (0 = nessun limite)
+    rate_limit_auth: int = 20
+    rate_limit_expensive: int = 60
+
     # Download (yt-dlp)
     download_concurrency: int = 2
     # qualità VBR di LAME: 0 = migliore (~245 kbps), 9 = peggiore
@@ -80,6 +97,10 @@ class Settings(BaseSettings):
     @property
     def covers_dir(self) -> Path:
         return self.data_dir / "covers"
+
+    @property
+    def backup_dir(self) -> Path:
+        return self.backup_path or self.data_dir / "backups"
 
     @property
     def transcode_dir(self) -> Path:

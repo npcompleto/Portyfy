@@ -1,0 +1,16 @@
+Portyfy {{ .Chart.AppVersion }} installato.
+{{ if .Values.ingress.enabled }}
+Indirizzo: {{ .Values.publicUrl }}
+{{ else }}
+Per una prova senza ingress:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "portyfy.fullname" . }} 8000:{{ .Values.service.port }}
+{{ end }}
+{{- if eq .Values.auth.mode "kanidm" }}
+Su Kanidm la redirect URI deve essere esattamente:
+  kanidm system oauth2 add-redirect-url {{ .Values.auth.kanidm.clientId }} {{ trimSuffix "/" .Values.publicUrl }}/api/auth/callback
+{{ else }}
+ATTENZIONE: auth.mode={{ .Values.auth.mode }} (login simulato): chiunque raggiunga
+l'indirizzo può entrare. Usalo solo per prove.
+{{ end }}
+Verifica:        helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
+Stato e backup:  {{ trimSuffix "/" .Values.publicUrl }}/status (amministratori)
