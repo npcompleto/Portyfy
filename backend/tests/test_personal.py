@@ -201,15 +201,12 @@ def test_smart_playlists(lib):
         "Alba",
         "Notte_100%",
     ]
-    assert (
-        smart(
-            [
-                {"field": "genre", "op": "is", "value": "rock"},
-                {"field": "title", "op": "not_contains", "value": "o"},
-            ]
-        )
-        == ["Alba"]
-    )
+    assert smart(
+        [
+            {"field": "genre", "op": "is", "value": "rock"},
+            {"field": "title", "op": "not_contains", "value": "o"},
+        ]
+    ) == ["Alba"]
     assert smart(
         [
             {"field": "album", "op": "is", "value": "secondo"},
